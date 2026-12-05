@@ -1,6 +1,20 @@
 # PROANI · Encuestas postventa (demo)
 
-Demo con **datos ficticios**. Estado: fase 1 (estructura, base de datos y datos iniciales).
+Demo con **datos ficticios**. Estado: fases 1 a 4 (sin los reportes). Falta Kapso (fase 5).
+
+## Recorrido
+
+1. Entrar en http://localhost:3000 con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
+2. **Pedidos → Nuevo pedido** (teléfono ficticio, con consentimiento).
+3. **En camino** y luego **Entregado**: se crea y "envía" la encuesta.
+4. Abrir el enlace **Enviada** (simulador de WhatsApp) y responder como el cliente.
+5. Revisar **Dashboard** y **Alertas**.
+
+## IA
+
+`AI_PROVIDER=ollama` usa el modelo local `OLLAMA_MODEL`; `anthropic` requiere
+`ANTHROPIC_API_KEY` (no probado todavía con una clave real); `mock` no usa modelo.
+`npm run ai:try` prueba el proveedor configurado.
 
 ## Requisitos
 
@@ -10,7 +24,7 @@ Node 22 o superior y PostgreSQL 16.
 
 ```bash
 npm install
-cp .env.example .env      # completar DATABASE_URL, TEST_DATABASE_URL y ADMIN_PASSWORD
+cp .env.example .env      # completar DATABASE_URL, TEST_DATABASE_URL, SESSION_SECRET y ADMIN_PASSWORD
 createdb proani_encuestas
 createdb proani_encuestas_test
 npm run db:deploy

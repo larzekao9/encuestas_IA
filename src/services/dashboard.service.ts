@@ -1,0 +1,59 @@
+// Todas las cifras se calculan aquí con código; la IA solo aporta temas y sentimiento
+import type { AnalyticsModel, Filters } from "@/models/analytics.model";
+
+type SurveyRow = Awaited<ReturnType<AnalyticsModel["surveys"]>>[number];
+type DeliveryRow = Awaited<ReturnType<AnalyticsModel["deliveries"]>>[number];
+
+const average = (values: number[]) =>
+  values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null;
+
+const percent = (part: number, total: number) => (total ? Math.round((part / total) * 100) : null);
+
+export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]) {
+  const answered = surveys.filter((s) => s.respondedAt);
+  // Satisfacción: porcentaje de notas 4 y 5 (entrega y producto)
+  const notes = answered.flatMap((s) => [s.deliveryScore, s.productScore]).filter((n): n is number => n !== null);
+  const recommend = answered.map((s) => s.recommendScore).filter((n): n is number => n !== null);
+  const promoters = recommend.filter((n) => n >= 9).length;
+  const detractors = recommend.filter((n) => n <= 6).length;
+
+  const byProduct = new Map<string, number[]>();
+  const topics = new Map<string, number>();
+  for (const s of answered) {
+    if (s.productScore !== null) {
+      byProduct.set(s.product.name, [...(byProduct.get(s.product.name) ?? []), s.productScore]);
+    }
+    if (s.analysis && s.analysis.sentiment !== "POSITIVE") {
+      for (const topic of s.analysis.topics) topics.set(topic, (topics.get(topic) ?? 0) + 1);
+    }
+  }
+
+  const drivers = new Map<string, DeliveryRow[]>();
+  for (const order of deliveries) {
+    const name = order.deliveryPerson?.name ?? "Sin asignar";
+    drivers.set(name, [...(drivers.get(name) ?? []), order]);
+  }
+
+  return {
+    sent: surveys.length,
+    answered: answered.length,
+    responseRate: percent(answered.length, surveys.length),
+    satisfaction: percent(notes.filter((n) => n >= 4).length, notes.length),
+    nps: recommend.length ? Math.round(((promoters - detractors) / recommend.length) * 100) : null,
+    products: [...byProduct]
+      .map(([name, values]) => ({ name, value: average(values)!, count: values.length }))
+      .sort((a, b) => b.value - a.value || b.count - a.count),
+    topics: [...topics].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+    drivers: [...drivers]
+      .map(([name, orders]) => ({
+        name,
+        deliveries: orders.length,
+        deliveryAverage: average(
+          orders.map((o) => o.survey?.deliveryScore).filter((n): n is number => typeof n === "number"),
+        ),
+      }))
+      .sort((a, b) => b.deliveries - a.deliveries),
+  };
+}
+
+export type Dashboard = ReturnType<typeof computeDashboard>;

@@ -1,6 +1,8 @@
 // Único lugar donde se arman los proveedores y servicios
 import { createAIProvider } from "@/integrations/ai";
 import { createWhatsAppProvider } from "@/integrations/whatsapp";
+import { createAlertModel } from "@/models/alert.model";
+import { createAnalyticsModel } from "@/models/analytics.model";
 import { createOrderModel } from "@/models/order.model";
 import { createSurveyModel } from "@/models/survey.model";
 import { createUserModel } from "@/models/user.model";
@@ -25,6 +27,8 @@ export function getContainer() {
   return {
     config,
     users: createUserModel(db),
+    alerts: createAlertModel(db),
+    analytics: createAnalyticsModel(db),
     surveys,
     orders: createOrderService(orderModel, surveys),
   };
