@@ -3,17 +3,18 @@ import { z } from "zod";
 import type { AIProvider, AiTask, AnalysisInput, FollowUpInput, QuestionInput } from "@/integrations/ai/types";
 import { logger } from "@/lib/logger";
 import { heuristicAnalysis, templateFollowUp, templateQuestion } from "./ai-fallbacks";
-import { detectGrave, TOPICS } from "./survey-rules";
+import { detectGrave, GRAVE_TOPICS, TOPICS } from "./survey-rules";
 
 const questionSchema = z.object({ pregunta: z.string().min(8).max(200) });
 
+// El orden importa: el modelo primero resume lo que se dijo y después clasifica
 export const analysisSchema = z.object({
-  sentimiento: z.enum(["positivo", "neutro", "negativo"]),
+  resumen: z.string().min(1).max(600),
+  citaCliente: z.string().max(600),
   temas: z.array(z.enum(TOPICS)).max(5),
+  sentimiento: z.enum(["positivo", "neutro", "negativo"]),
   gravedad: z.enum(["baja", "media", "alta"]),
   requiereSeguimiento: z.boolean(),
-  citaCliente: z.string().max(600),
-  resumen: z.string().min(1).max(600),
 });
 
 const followUpSchema = z.object({
@@ -73,11 +74,20 @@ export function createAiService(provider: AIProvider) {
           schema: analysisSchema,
           system: `${BASE} Clasificas encuestas de posventa. Describe solo lo que el cliente dijo: no supongas causas, no diagnostiques ni relaciones hechos que el cliente no relacionó.`,
           prompt: [
+            "Reglas:",
+            "- resumen: una frase con lo que el cliente dijo.",
+            "- citaCliente: copia literal de una parte del texto del cliente, o vacío.",
+            "- temas: SOLO los que el texto menciona explícitamente. Si no menciona problemas, lista vacía.",
+            "- gravedad alta: SOLO si el texto dice que hay animales enfermos o muertos, o producto vencido o contaminado.",
+            "- gravedad media: otros problemas (demora, empaque, rechazo) o notas bajas. gravedad baja: sin problemas.",
+            "Ejemplos:",
+            '"Muy buen servicio" -> temas [], sentimiento positivo, gravedad baja, requiereSeguimiento false.',
+            '"Tardaron en llegar" -> temas ["demora en la entrega"], sentimiento negativo, gravedad media, requiereSeguimiento true.',
+            "",
+            "Encuesta a clasificar:",
             `Producto: ${input.productName}`,
             `Entrega ${input.deliveryScore}/5, producto ${input.productScore}/5, recomendación ${input.recommendScore}/10.`,
             `Texto del cliente: """${input.customerText}"""`,
-            "gravedad alta solo si hay animales enfermos o muertos, o producto vencido o contaminado.",
-            "citaCliente: copia literal de una parte del texto del cliente, o vacío.",
           ].join("\n"),
         },
         analysisSchema,
@@ -92,7 +102,10 @@ export function createAiService(provider: AIProvider) {
           data.citaCliente && input.customerText.includes(data.citaCliente)
             ? data.citaCliente
             : input.customerText.slice(0, 300),
-        temas: [...new Set<string>([...data.temas, ...grave])],
+        // Si las palabras del cliente señalan el caso grave, mandan sobre lo que agregue el modelo
+        temas: grave.length
+          ? [...new Set<string>([...data.temas.filter((t) => !GRAVE_TOPICS.includes(t)), ...grave])]
+          : data.temas,
         gravedad: grave.length ? "alta" : data.gravedad,
         requiereSeguimiento: grave.length > 0 || data.requiereSeguimiento,
         isFallback,
@@ -110,9 +123,10 @@ export function createAiService(provider: AIProvider) {
             `Eres asistente de posventa de PROANI. Pedido ${input.orderCode}, producto ${input.productName}. Calificaciones: entrega ${input.deliveryScore}/5, producto ${input.productScore}/5, recomendación ${input.recommendScore}/10.`,
             "Tu única tarea es entender el motivo de la nota baja.",
             "- Una pregunta corta por mensaje, máximo 2 en total.",
+            "- Tu primer mensaje es una pregunta abierta sobre qué pasó con lo que recibió la nota más baja, sin sugerir problemas.",
             "- No repitas lo que el cliente ya dijo.",
             "- No diagnostiques, no recomiendes dosis ni tratamientos, no prometas cambios ni descuentos.",
-            "- Si hay animales enfermos o muertos, o producto vencido o contaminado, pon derivar en true.",
+            "- derivar es true SOLO si el cliente ya dijo que hay animales enfermos o muertos, o producto vencido o contaminado. No preguntes por eso si no lo mencionó.",
             "- Si pregunta otra cosa, di que el equipo lo contactará.",
             "- Cuando ya tengas el motivo, pon completado en true y en mensaje solo agradece.",
           ].join("\n"),

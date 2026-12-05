@@ -24,6 +24,12 @@ export interface Scores {
 export const hasLowScore = (s: Scores) =>
   s.deliveryScore <= 3 || s.productScore <= 3 || s.recommendScore <= 3;
 
+export const GRAVE_TOPICS: readonly string[] = [
+  "animales enfermos o muertos",
+  "producto vencido",
+  "producto contaminado",
+];
+
 const normalize = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
