@@ -1,0 +1,97 @@
+import Link from "next/link";
+import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
+import { Conversation } from "./conversation";
+import { SENTIMENT, SEVERITY, SURVEY_STATUS } from "./labels";
+import { ActionForm, Submit, type FormAction } from "./ui";
+
+type Conversations = Awaited<ReturnType<SurveyModel["listConversations"]>>;
+
+export function SimulatorListView({ surveys }: { surveys: Conversations }) {
+  return (
+    <>
+      <h1 className="mb-2 text-xl font-bold">Simulador de WhatsApp</h1>
+      <p className="mb-4 text-sm text-stone-600">Aquí se ve lo que recibiría el cliente. Aparecen las 100 encuestas más recientes.</p>
+      {surveys.length === 0 && <p className="card">Todavía no hay encuestas. Cree un pedido y márquelo como entregado.</p>}
+      <ul className="space-y-2">
+        {surveys.map((s) => (
+          <li key={s.id}>
+            <Link href={`/simulador/${s.id}`} className="card block hover:bg-stone-100">
+              <strong>{s.order.customer.name}</strong> · {s.order.code} · {s.product.name} · {SURVEY_STATUS[s.status]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Scale({ name, legend, from, to }: { name: string; legend: string; from: number; to: number }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) => (
+          <label key={n} className="flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-sm">
+            <input type="radio" name={name} value={n} required /> {n}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function SimulatorChatView({ survey, submitSurvey, sendReply, expireSurvey }: {
+  survey: SurveyDetail;
+  submitSurvey: FormAction;
+  sendReply: FormAction;
+  expireSurvey: FormAction;
+}) {
+  const hidden = <input type="hidden" name="surveyId" value={survey.id} />;
+  const { analysis } = survey;
+  return (
+    <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+      <section className="space-y-3">
+        <h1 className="text-lg font-bold">WhatsApp de {survey.order.customer.name}</h1>
+        <div className="space-y-3 rounded-lg bg-stone-200 p-3">
+          <Conversation messages={survey.messages} />
+          {survey.status === "SENT" && (
+            <ActionForm action={submitSurvey} className="card space-y-3">
+              {hidden}
+              <Scale name="deliveryScore" legend="¿Cómo fue la entrega? (1 a 5)" from={1} to={5} />
+              <Scale name="productScore" legend={`${survey.productQuestion} (1 a 5)`} from={1} to={5} />
+              <Scale name="recommendScore" legend="¿Qué tanto nos recomendaría? (0 a 10)" from={0} to={10} />
+              <label className="block text-sm">Comentario (opcional)<textarea name="comment" rows={2} className="input" /></label>
+              <Submit>Enviar respuestas</Submit>
+            </ActionForm>
+          )}
+          {survey.status === "FOLLOW_UP" && (
+            // La clave vacía el cuadro después de cada mensaje
+            <ActionForm key={survey.messages.length} action={sendReply} className="flex flex-wrap gap-2">
+              {hidden}
+              <input name="text" required aria-label="Respuesta del cliente" placeholder="Responder como el cliente…" className="input flex-1" />
+              <Submit>Enviar</Submit>
+            </ActionForm>
+          )}
+        </div>
+        {(survey.status === "SENT" || survey.status === "FOLLOW_UP") && (
+          <ActionForm action={expireSurvey}>{hidden}<Submit variant="plain">Simular vencimiento</Submit></ActionForm>
+        )}
+      </section>
+      <aside className="card h-fit space-y-1 text-sm">
+        <h2 className="font-semibold">Vista del encargado</h2>
+        <p>Pedido {survey.order.code} · {survey.product.name}</p>
+        <p>Estado: {SURVEY_STATUS[survey.status]}</p>
+        {analysis && (
+          <>
+            <p>Sentimiento: {SENTIMENT[analysis.sentiment]}</p>
+            <p>Gravedad: {SEVERITY[analysis.severity]}</p>
+            <p>Temas: {analysis.topics.join(", ") || "ninguno"}</p>
+            <p>{analysis.summary}</p>
+            <p className="text-xs text-stone-500">Analizado por: {analysis.provider}{analysis.model ? ` (${analysis.model})` : ""}</p>
+          </>
+        )}
+        {survey.alert && <Link href={`/alertas/${survey.alert.id}`} className="block font-semibold text-red-700 underline">Alerta generada</Link>}
+      </aside>
+    </div>
+  );
+}

@@ -1,0 +1,130 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MockAIProvider } from "@/integrations/ai/mock";
+import type { AIProvider } from "@/integrations/ai/types";
+import { MockWhatsAppProvider } from "@/integrations/whatsapp/mock";
+import { createDb } from "@/lib/db";
+import { createOrderModel } from "@/models/order.model";
+import { createSurveyModel } from "@/models/survey.model";
+import { createAiService } from "@/services/ai.service";
+import { createOrderService } from "@/services/order.service";
+import { detectGrave } from "@/services/survey-rules";
+import { createSurveyService } from "@/services/survey.service";
+import { seedDatabase } from "../prisma/seed-data";
+import { testDatabaseUrl } from "./test-db";
+
+const db = createDb(testDatabaseUrl());
+const surveys = createSurveyService({
+  surveys: createSurveyModel(db),
+  orders: createOrderModel(db),
+  ai: createAiService(new MockAIProvider()),
+  whatsapp: new MockWhatsAppProvider(),
+  expiryHours: 48,
+});
+const orders = createOrderService(createOrderModel(db), surveys);
+
+let phone = 100;
+async function newOrder(whatsappOptIn = true) {
+  const product = await db.product.findFirstOrThrow();
+  const driver = await db.deliveryPerson.findFirstOrThrow();
+  return orders.create({
+    newCustomer: { name: "Cliente Prueba", phone: `+59100000${phone++}`, whatsappOptIn },
+    deliveryPersonId: driver.id,
+    items: [{ productId: product.id, quantity: 2 }],
+  });
+}
+
+async function deliveredSurvey() {
+  const order = await newOrder();
+  await orders.markDelivered(order.id);
+  return db.survey.findUniqueOrThrow({ where: { orderId: order.id } });
+}
+
+const good = { deliveryScore: 5, productScore: 5, recommendScore: 10 };
+const bad = { deliveryScore: 2, productScore: 4, recommendScore: 6 };
+
+beforeAll(async () => {
+  await db.$executeRawUnsafe(
+    'TRUNCATE "Category", "Customer", "DeliveryPerson", "User", "WebhookEvent", "WeeklyReport" CASCADE',
+  );
+  await seedDatabase(db);
+});
+afterAll(() => db.$disconnect());
+
+describe("entrega", () => {
+  it("dos clics, también simultáneos, envían una sola encuesta", async () => {
+    const order = await newOrder();
+    await orders.markInTransit(order.id);
+    const results = await Promise.all([orders.markDelivered(order.id), orders.markDelivered(order.id)]);
+    results.push(await orders.markDelivered(order.id));
+    expect(results.filter((r) => r === "sent")).toHaveLength(1);
+    expect(await db.survey.count({ where: { orderId: order.id } })).toBe(1);
+    expect(await db.message.count({ where: { survey: { orderId: order.id } } })).toBe(1);
+  });
+
+  it("no envía sin consentimiento", async () => {
+    const order = await newOrder(false);
+    expect(await orders.markDelivered(order.id)).toBe("no_consent");
+    expect(await db.survey.count({ where: { orderId: order.id } })).toBe(0);
+  });
+});
+
+describe("respuestas", () => {
+  it("con notas buenas agradece y termina", async () => {
+    const { id } = await deliveredSurvey();
+    await surveys.submitForm(id, good);
+    const survey = await surveys.get(id);
+    expect(survey).toMatchObject({ status: "COMPLETED", followUpCount: 0, alert: null });
+    expect(survey.analysis?.sentiment).toBe("POSITIVE");
+    await expect(surveys.submitForm(id, good)).rejects.toThrow("ya fue respondida");
+  });
+
+  it("con nota baja repregunta como máximo 2 veces", async () => {
+    const { id } = await deliveredSurvey();
+    await surveys.submitForm(id, bad);
+    expect((await surveys.get(id)).status).toBe("FOLLOW_UP");
+    await surveys.receiveMessage(id, "Llegó tarde", "a");
+    await surveys.receiveMessage(id, "Llegó tarde", "a"); // repetido
+    await surveys.receiveMessage(id, "Casi un día", "b");
+    const survey = await surveys.get(id);
+    expect(survey.status).toBe("COMPLETED");
+    expect(survey.messages.filter((m) => m.author === "AI")).toHaveLength(2);
+    expect(survey.messages.filter((m) => m.externalId === "reply:a")).toHaveLength(1);
+    expect(survey.analysis?.topics).toContain("demora en la entrega");
+    expect(survey.alert).toBeNull();
+  });
+
+  it("un caso grave crea alerta y deriva a una persona", async () => {
+    const { id } = await deliveredSurvey();
+    await surveys.submitForm(id, bad);
+    await surveys.receiveMessage(id, "Se me murieron tres pollos", "c");
+    const survey = await surveys.get(id);
+    expect(survey.status).toBe("COMPLETED");
+    expect(survey.analysis?.severity).toBe("HIGH");
+    expect(survey.alert).toMatchObject({ status: "OPEN" });
+    expect(survey.alert?.handoffAt).not.toBeNull();
+  });
+
+  it("una encuesta vencida ya no se puede responder", async () => {
+    const { id } = await deliveredSurvey();
+    await surveys.forceExpire(id);
+    await expect(surveys.submitForm(id, good)).rejects.toThrow("venció");
+    expect((await surveys.get(id)).status).toBe("EXPIRED");
+  });
+});
+
+describe("IA con fallos", () => {
+  it("reintenta una vez y usa el respaldo", async () => {
+    let calls = 0;
+    const broken: AIProvider = { name: "roto", model: null, completeJson: async () => (calls++, { mal: 1 }) };
+    const analysis = await createAiService(broken).analyze({
+      ...bad, productName: "X", customerText: "La bolsa llegó rota",
+    });
+    expect(calls).toBe(2);
+    expect(analysis).toMatchObject({ isFallback: true, temas: ["empaque dañado"] });
+  });
+
+  it("detecta casos graves y respeta la negación", () => {
+    expect(detectGrave("El producto tenía moho")).toEqual(["producto contaminado"]);
+    expect(detectGrave("Ningún animal se enfermó y no tenía moho")).toEqual([]);
+  });
+});

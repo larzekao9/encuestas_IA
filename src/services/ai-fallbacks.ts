@@ -1,0 +1,36 @@
+// Textos y clasificación de respaldo cuando la IA no responde bien
+import type { AnalysisInput, FollowUpInput, QuestionInput } from "@/integrations/ai/types";
+import { detectGrave, detectTopics, hasLowScore, MAX_FOLLOW_UPS } from "./survey-rules";
+
+export const templateQuestion = ({ productName }: QuestionInput) => ({
+  pregunta: `¿Cómo calificaría el resultado de ${productName}?`,
+});
+
+export function heuristicAnalysis(input: AnalysisInput) {
+  const topics = detectTopics(input.customerText);
+  const grave = detectGrave(input.customerText).length > 0;
+  const low = hasLowScore(input);
+  const negative = grave || low || topics.length > 0;
+  const good = input.productScore >= 4 && input.deliveryScore >= 4;
+  return {
+    sentimiento: negative ? "negativo" : good ? "positivo" : "neutro",
+    temas: topics.length ? topics : negative ? ["otro"] : [],
+    gravedad: grave ? "alta" : negative ? "media" : "baja",
+    requiereSeguimiento: negative,
+    citaCliente: input.customerText.slice(0, 300),
+    resumen: topics.length
+      ? `Reporta ${topics.join(", ")}.`
+      : negative
+        ? "Calificación baja sin motivo detallado."
+        : "Experiencia sin problemas.",
+  } as const;
+}
+
+export function templateFollowUp({ asked, productName }: FollowUpInput) {
+  const done = asked >= MAX_FOLLOW_UPS;
+  const message =
+    asked === 0
+      ? `Lamentamos que algo no haya salido bien. ¿Podría contarnos qué pasó con su pedido de ${productName}?`
+      : "Gracias. ¿Hay algún otro detalle que debamos saber?";
+  return { mensaje: done ? "Gracias por contarnos." : message, completado: done, derivar: false };
+}

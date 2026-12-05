@@ -7,6 +7,7 @@ const withDefault = (value: string) =>
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1, "Falta DATABASE_URL"),
+  SESSION_SECRET: optional,
   AI_PROVIDER: z.enum(["anthropic", "ollama", "mock"]).default("anthropic"),
   AI_MODEL: withDefault("claude-haiku-5-5"),
   ANTHROPIC_API_KEY: optional,
