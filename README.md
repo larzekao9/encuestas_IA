@@ -60,8 +60,7 @@ y solo llega a números activados en las últimas 24 horas.
    (el del sandbox) y `KAPSO_WEBHOOK_SECRET` (`openssl rand -hex 32`).
 2. Activar el número de prueba en Kapso → WhatsApp → Sandbox.
 3. `npm run dev`, `npm run webhook:proxy` y `cloudflared tunnel --url http://localhost:3001`.
-4. En el número del sandbox, crear un webhook v2 para `whatsapp.message.received`
-   con la URL del túnel + `/api/webhooks/kapso` y el mismo secreto.
+4. `npm run webhook:register -- <URL del túnel>` (crea o actualiza el webhook).
 
 El proxy expone solo el webhook. La URL del túnel cambia cada vez que se reinicia.
 Para volver al simulador: `WHATSAPP_PROVIDER=mock`.
