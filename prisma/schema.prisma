@@ -1,0 +1,240 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING
+  DELIVERED
+}
+
+enum SurveyStatus {
+  PENDING_SEND
+  SENT
+  ANSWERED
+  FOLLOW_UP
+  COMPLETED
+  EXPIRED
+  SEND_FAILED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageAuthor {
+  BOT
+  AI
+  CUSTOMER
+  HUMAN
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AlertStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  guide    String
+  products Product[]
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  species     String?
+  description String?
+  categoryId  String
+  category    Category         @relation(fields: [categoryId], references: [id])
+  items       OrderItem[]
+  surveys     Survey[]
+  question    ProductQuestion?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([categoryId])
+}
+
+model Customer {
+  id            String    @id @default(cuid())
+  name          String
+  phone         String    @unique
+  whatsappOptIn Boolean   @default(false)
+  optInAt       DateTime?
+  isDemo        Boolean   @default(false)
+  orders        Order[]
+  createdAt     DateTime  @default(now())
+}
+
+model DeliveryPerson {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  isDemo Boolean @default(false)
+  orders Order[]
+}
+
+model Order {
+  id               String          @id @default(cuid())
+  code             String          @unique
+  status           OrderStatus     @default(PENDING)
+  deliveredAt      DateTime?
+  isDemo           Boolean         @default(false)
+  customerId       String
+  customer         Customer        @relation(fields: [customerId], references: [id])
+  deliveryPersonId String?
+  deliveryPerson   DeliveryPerson? @relation(fields: [deliveryPersonId], references: [id])
+  items            OrderItem[]
+  survey           Survey?
+  createdAt        DateTime        @default(now())
+
+  @@index([status])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  isPrimary Boolean @default(false)
+
+  @@unique([orderId, productId])
+  // Un solo producto principal por pedido
+  @@unique([orderId], map: "OrderItem_one_primary_per_order", where: { isPrimary: true })
+}
+
+model Survey {
+  id               String       @id @default(cuid())
+  // unique: una sola encuesta por pedido (idempotencia de "Entregado")
+  orderId          String       @unique
+  order            Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product      @relation(fields: [productId], references: [id])
+  status           SurveyStatus @default(PENDING_SEND)
+  productQuestion  String?
+  deliveryScore    Int?
+  productScore     Int?
+  recommendScore   Int?
+  comment          String?
+  followUpCount    Int          @default(0)
+  kapsoExecutionId String?      @unique
+  trackingId       String?
+  sentAt           DateTime?
+  respondedAt      DateTime?
+  completedAt      DateTime?
+  expiresAt        DateTime?
+  isDemo           Boolean      @default(false)
+  messages         Message[]
+  analysis         Analysis?
+  alert            Alert?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([status])
+  @@index([sentAt])
+  @@index([productId])
+}
+
+model Message {
+  id         String           @id @default(cuid())
+  surveyId   String
+  survey     Survey           @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  direction  MessageDirection
+  author     MessageAuthor
+  body       String
+  externalId String?          @unique
+  createdAt  DateTime         @default(now())
+
+  @@index([surveyId, createdAt])
+}
+
+model Analysis {
+  id               String    @id @default(cuid())
+  surveyId         String    @unique
+  survey           Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  sentiment        Sentiment
+  topics           String[]
+  severity         Severity
+  requiresFollowUp Boolean
+  customerQuote    String
+  summary          String
+  provider         String
+  model            String?
+  isFallback       Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+}
+
+model Alert {
+  id         String      @id @default(cuid())
+  surveyId   String      @unique
+  survey     Survey      @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  status     AlertStatus @default(OPEN)
+  reason     String
+  notes      String?
+  assigneeId String?
+  assignee   User?       @relation(fields: [assigneeId], references: [id])
+  handoffAt  DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([status])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  alerts       Alert[]
+  createdAt    DateTime @default(now())
+}
+
+model ProductQuestion {
+  id        String   @id @default(cuid())
+  productId String   @unique
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  question  String
+  // Huella de la guía usada: si cambia, la pregunta se regenera
+  guideHash String
+  createdAt DateTime @default(now())
+}
+
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  idempotencyKey String    @unique
+  event          String
+  payload        Json
+  receivedAt     DateTime  @default(now())
+  processedAt    DateTime?
+  error          String?
+}
+
+model WeeklyReport {
+  id        String   @id @default(cuid())
+  weekStart DateTime @unique @db.Date
+  stats     Json
+  summary   String
+  createdAt DateTime @default(now())
+}
