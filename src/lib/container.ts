@@ -6,6 +6,7 @@ import { createAnalyticsModel } from "@/models/analytics.model";
 import { createOrderModel } from "@/models/order.model";
 import { createSurveyModel } from "@/models/survey.model";
 import { createUserModel } from "@/models/user.model";
+import { createWebhookModel } from "@/models/webhook.model";
 import { createAiService } from "@/services/ai.service";
 import { createOrderService } from "@/services/order.service";
 import { createSurveyService } from "@/services/survey.service";
@@ -28,6 +29,7 @@ export function getContainer() {
     config,
     users: createUserModel(db),
     alerts: createAlertModel(db),
+    webhookEvents: createWebhookModel(db),
     analytics: createAnalyticsModel(db),
     surveys,
     orders: createOrderService(orderModel, surveys),

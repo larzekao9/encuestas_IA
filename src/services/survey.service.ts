@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import type { OrderModel } from "@/models/order.model";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import type { AiService, SurveyAnalysis } from "./ai.service";
+import { choicesFor, COMMENT_QUESTION, DELIVERY_QUESTION, isNoComment, nextField, parseScore, RECOMMEND_QUESTION } from "./chat-survey";
 import { detectGrave, hasLowScore, MAX_FOLLOW_UPS, type Scores } from "./survey-rules";
 
 export const THANKS = "¡Gracias por su respuesta! Nos ayuda a mejorar.";
@@ -63,16 +64,14 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
 
   async function send(surveyId: string): Promise<DispatchResult> {
     const survey = await load(surveyId);
-    const invitation = {
-      surveyId,
-      phone: survey.order.customer.phone,
-      customerName: survey.order.customer.name,
-      orderCode: survey.order.code,
-      productName: survey.product.name,
-      productQuestion: survey.productQuestion!,
-    };
+    const { customer, code } = survey.order;
+    const greeting = `Hola ${customer.name}. Su pedido ${code} (${survey.product.name}) fue entregado. ¿Nos ayuda con una encuesta de 1 minuto?`;
+    const body = whatsapp.collectsByChat ? `${greeting}\n\n${DELIVERY_QUESTION}` : greeting;
     try {
-      const sent = await whatsapp.sendInvitation(invitation);
+      const sent = await whatsapp.sendInvitation(customer.phone, body, surveyId);
+      if (whatsapp.collectsByChat) {
+        await whatsapp.sendChoices(customer.phone, body, choicesFor(surveyId, "deliveryScore"));
+      }
       const sentAt = now();
       await surveys.update(surveyId, {
         status: "SENT",
@@ -81,18 +80,30 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
         kapsoExecutionId: sent.executionId,
         trackingId: sent.trackingId,
       });
-      await surveys.addMessage({
-        surveyId,
-        direction: "OUTBOUND",
-        author: "BOT",
-        createdAt: sentAt,
-        body: `Hola ${invitation.customerName}. Su pedido ${invitation.orderCode} (${invitation.productName}) fue entregado. ¿Nos ayuda con una encuesta de 1 minuto?`,
-      });
+      await surveys.addMessage({ surveyId, direction: "OUTBOUND", author: "BOT", createdAt: sentAt, body });
       return "sent";
     } catch (error) {
       logger.error("No se pudo enviar la encuesta", { surveyId, error: (error as Error).message });
       await surveys.update(surveyId, { status: "SEND_FAILED" });
       return "failed";
+    }
+  }
+
+  // Envía la pregunta que falta; con invalid avisa que no se entendió la respuesta
+  async function askNext(surveyId: string, invalid: boolean) {
+    const survey = await load(surveyId);
+    const field = nextField(survey);
+    const question =
+      field === "deliveryScore" ? DELIVERY_QUESTION
+      : field === "productScore" ? survey.productQuestion!
+      : field === "recommendScore" ? RECOMMEND_QUESTION
+      : COMMENT_QUESTION;
+    const body = invalid ? `No entendí su respuesta. ${question}` : question;
+    if (field === "deliveryScore" || field === "productScore") {
+      await whatsapp.sendChoices(survey.order.customer.phone, body, choicesFor(surveyId, field));
+      await surveys.addMessage({ surveyId, direction: "OUTBOUND", author: "BOT", body, createdAt: now() });
+    } else {
+      await say(survey, "BOT", body);
     }
   }
 
@@ -151,13 +162,17 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     });
   }
 
-  return {
+  const service = {
     // Una encuesta por pedido, solo si el cliente aceptó WhatsApp
     async dispatch(orderId: string): Promise<DispatchResult> {
       const order = await orders.findDetail(orderId);
       if (!order || order.status !== "DELIVERED") throw new ValidationError("El pedido no está entregado");
       if (!order.customer.whatsappOptIn) return "no_consent";
-      if (order.survey) return "already_sent";
+      if (order.survey) {
+        // Repetir "Entregado" reintenta solo si el envío anterior falló
+        const retry = await surveys.transition(order.survey.id, "SEND_FAILED", { status: "PENDING_SEND" });
+        return retry ? send(order.survey.id) : "already_sent";
+      }
 
       const primary = order.items.find((i) => i.isPrimary) ?? order.items[0];
       if (!primary) throw new ValidationError("El pedido no tiene productos");
@@ -169,11 +184,6 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
         createdAt: now(),
       });
       return survey ? send(survey.id) : "already_sent";
-    },
-
-    async retry(surveyId: string) {
-      const claimed = await surveys.transition(surveyId, "SEND_FAILED", { status: "PENDING_SEND" });
-      return claimed ? send(surveyId) : "already_sent";
     },
 
     async submitForm(surveyId: string, answer: Scores & { comment?: string }) {
@@ -245,9 +255,46 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       await surveys.expire(now());
     },
 
+    // Mensaje que llega por WhatsApp: se busca a qué encuesta corresponde
+    async handleIncoming(message: { phone: string; text: string; choiceId?: string; externalId: string }) {
+      await surveys.expire(now());
+      const found = await surveys.findLatestByPhone(message.phone, message.choiceId?.split(":")[1]);
+      if (!found) return;
+      if (found.status !== "SENT") return service.receiveMessage(found.id, message.text, message.externalId);
+
+      const survey = await load(found.id);
+      const isNew = await surveys.addMessage({
+        surveyId: survey.id,
+        direction: "INBOUND",
+        author: "CUSTOMER",
+        body: message.text,
+        externalId: `chat:${message.externalId}`,
+        createdAt: now(),
+      });
+      if (!isNew) return;
+      // Un caso grave no espera a que termine la encuesta
+      const grave = detectGrave(message.text);
+      if (grave.length) await surveys.openAlert(survey.id, grave.join(", "), now());
+
+      const field = nextField(survey);
+      if (field === "comment") {
+        return service.submitForm(survey.id, {
+          deliveryScore: survey.deliveryScore!,
+          productScore: survey.productScore!,
+          recommendScore: survey.recommendScore!,
+          comment: isNoComment(message.text) ? undefined : message.text.slice(0, 1000),
+        });
+      }
+
+      const value = parseScore(field, message.text, message.choiceId);
+      if (value !== null && !(await surveys.fillScore(survey.id, field, value))) return;
+      await askNext(survey.id, value === null);
+    },
+
     get: load,
     list: () => surveys.listConversations(),
   };
+  return service;
 }
 
 export type SurveyService = ReturnType<typeof createSurveyService>;

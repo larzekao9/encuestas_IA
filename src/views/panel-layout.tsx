@@ -2,15 +2,14 @@ import Link from "next/link";
 
 const LINKS = [
   ["/pedidos", "Pedidos"],
-  ["/simulador", "Simulador de WhatsApp"],
+  ["/simulador", "Conversaciones"],
   ["/dashboard", "Dashboard"],
   ["/alertas", "Alertas"],
 ] as const;
 
-export function PanelLayout({ userName, logout, simulator, children }: {
+export function PanelLayout({ userName, logout, children }: {
   userName: string;
   logout: () => Promise<void>;
-  simulator: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -18,7 +17,7 @@ export function PanelLayout({ userName, logout, simulator, children }: {
       <header className="border-b border-stone-200 bg-white print:hidden">
         <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
           <strong>PROANI</strong>
-          {LINKS.filter(([href]) => simulator || href !== "/simulador").map(([href, label]) => (
+          {LINKS.map(([href, label]) => (
             <Link key={href} href={href} className="text-sm hover:underline">{label}</Link>
           ))}
           <span className="rounded bg-amber-200 px-2 py-0.5 text-xs font-semibold">DEMO, datos ficticios</span>

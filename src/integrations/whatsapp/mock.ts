@@ -1,14 +1,17 @@
-import type { Invitation, WhatsAppProvider } from "./types";
+import type { WhatsAppProvider } from "./types";
 
 // No envía nada: los mensajes se ven en el simulador, desde la base de datos
 export class MockWhatsAppProvider implements WhatsAppProvider {
   readonly name = "mock";
+  readonly collectsByChat = false;
 
-  async sendInvitation({ surveyId }: Invitation) {
+  async sendInvitation(_phone: string, _text: string, surveyId: string) {
     return { executionId: `mock-${surveyId}` };
   }
 
   async sendText() {}
+
+  async sendChoices() {}
 
   async handoff() {}
 }

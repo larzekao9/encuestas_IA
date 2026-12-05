@@ -50,3 +50,18 @@ El CSV de productos tiene las columnas `nombre,categoria,especie,descripcion`
 `src/app` rutas · `src/controllers` validación · `src/services` reglas de negocio ·
 `src/models` acceso a datos · `src/views` pantallas · `src/integrations` proveedores ·
 `src/lib` configuración, errores y logs.
+
+## WhatsApp real (sandbox de Kapso)
+
+El sandbox no admite plantillas: la encuesta se hace pregunta por pregunta en el chat
+y solo llega a números activados en las últimas 24 horas.
+
+1. En `.env`: `WHATSAPP_PROVIDER=kapso`, `KAPSO_API_KEY`, `KAPSO_PHONE_NUMBER_ID`
+   (el del sandbox) y `KAPSO_WEBHOOK_SECRET` (`openssl rand -hex 32`).
+2. Activar el número de prueba en Kapso → WhatsApp → Sandbox.
+3. `npm run dev`, `npm run webhook:proxy` y `cloudflared tunnel --url http://localhost:3001`.
+4. En el número del sandbox, crear un webhook v2 para `whatsapp.message.received`
+   con la URL del túnel + `/api/webhooks/kapso` y el mismo secreto.
+
+El proxy expone solo el webhook. La URL del túnel cambia cada vez que se reinicia.
+Para volver al simulador: `WHATSAPP_PROVIDER=mock`.

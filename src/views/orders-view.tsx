@@ -5,10 +5,9 @@ import { ActionForm, Submit, type FormAction } from "./ui";
 
 const isRecent = (date: Date | null) => !!date && Date.now() - date.getTime() < 86_400_000;
 
-export function OrdersView({ orders, changeStatus, simulator }: {
+export function OrdersView({ orders, changeStatus }: {
   orders: OrderDetail[];
   changeStatus: FormAction;
-  simulator: boolean;
 }) {
   return (
     <>
@@ -30,11 +29,9 @@ export function OrdersView({ orders, changeStatus, simulator }: {
                 <td>{order.deliveryPerson?.name ?? "—"}</td>
                 <td>{ORDER_STATUS[order.status]}</td>
                 <td>
-                  {order.survey ? (
-                    simulator
-                      ? <Link href={`/simulador/${order.survey.id}`} className="underline">{SURVEY_STATUS[order.survey.status]}</Link>
-                      : SURVEY_STATUS[order.survey.status]
-                  ) : "—"}
+                  {order.survey
+                    ? <Link href={`/simulador/${order.survey.id}`} className="underline">{SURVEY_STATUS[order.survey.status]}</Link>
+                    : "—"}
                 </td>
                 <td>
                   <div className="flex flex-col gap-1">

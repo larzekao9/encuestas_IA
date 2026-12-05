@@ -9,7 +9,7 @@ type Conversations = Awaited<ReturnType<SurveyModel["listConversations"]>>;
 export function SimulatorListView({ surveys }: { surveys: Conversations }) {
   return (
     <>
-      <h1 className="mb-2 text-xl font-bold">Simulador de WhatsApp</h1>
+      <h1 className="mb-2 text-xl font-bold">Conversaciones de WhatsApp</h1>
       <p className="mb-4 text-sm text-stone-600">Aquí se ve lo que recibiría el cliente. Aparecen las 100 encuestas más recientes.</p>
       {surveys.length === 0 && <p className="card">Todavía no hay encuestas. Cree un pedido y márquelo como entregado.</p>}
       <ul className="space-y-2">
@@ -40,7 +40,8 @@ function Scale({ name, legend, from, to }: { name: string; legend: string; from:
   );
 }
 
-export function SimulatorChatView({ survey, submitSurvey, sendReply, expireSurvey }: {
+export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, expireSurvey }: {
+  readOnly: boolean;
   survey: SurveyDetail;
   submitSurvey: FormAction;
   sendReply: FormAction;
@@ -54,7 +55,7 @@ export function SimulatorChatView({ survey, submitSurvey, sendReply, expireSurve
         <h1 className="text-lg font-bold">WhatsApp de {survey.order.customer.name}</h1>
         <div className="space-y-3 rounded-lg bg-stone-200 p-3">
           <Conversation messages={survey.messages} />
-          {survey.status === "SENT" && (
+          {!readOnly && survey.status === "SENT" && (
             <ActionForm action={submitSurvey} className="card space-y-3">
               {hidden}
               <Scale name="deliveryScore" legend="¿Cómo fue la entrega? (1 a 5)" from={1} to={5} />
@@ -64,7 +65,7 @@ export function SimulatorChatView({ survey, submitSurvey, sendReply, expireSurve
               <Submit>Enviar respuestas</Submit>
             </ActionForm>
           )}
-          {survey.status === "FOLLOW_UP" && (
+          {!readOnly && survey.status === "FOLLOW_UP" && (
             // La clave vacía el cuadro después de cada mensaje
             <ActionForm key={survey.messages.length} action={sendReply} className="flex flex-wrap gap-2">
               {hidden}
@@ -73,7 +74,7 @@ export function SimulatorChatView({ survey, submitSurvey, sendReply, expireSurve
             </ActionForm>
           )}
         </div>
-        {(survey.status === "SENT" || survey.status === "FOLLOW_UP") && (
+        {!readOnly && (survey.status === "SENT" || survey.status === "FOLLOW_UP") && (
           <ActionForm action={expireSurvey}>{hidden}<Submit variant="plain">Simular vencimiento</Submit></ActionForm>
         )}
       </section>

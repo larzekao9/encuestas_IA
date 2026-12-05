@@ -34,6 +34,32 @@ export function createSurveyModel(db: Db) {
       return count === 1;
     },
 
+    // La encuesta del mensaje: la indicada por la lista, o la activa más reciente
+    async findLatestByPhone(phone: string, surveyId?: string) {
+      const where = { order: { customer: { phone } } };
+      const select = { id: true, status: true };
+      if (surveyId) {
+        const chosen = await db.survey.findFirst({ where: { ...where, id: surveyId }, select });
+        if (chosen) return chosen;
+      }
+      return (
+        (await db.survey.findFirst({
+          where: { ...where, status: { in: ["SENT", "FOLLOW_UP"] } },
+          orderBy: { createdAt: "desc" },
+          select,
+        })) ?? db.survey.findFirst({ where, orderBy: { createdAt: "desc" }, select })
+      );
+    },
+
+    // false si esa nota ya estaba puesta
+    async fillScore(id: string, field: "deliveryScore" | "productScore" | "recommendScore", value: number) {
+      const { count } = await db.survey.updateMany({
+        where: { id, status: "SENT", [field]: null },
+        data: { [field]: value },
+      });
+      return count === 1;
+    },
+
     update: (id: string, data: Prisma.SurveyUncheckedUpdateInput) =>
       db.survey.update({ where: { id }, data }),
 
