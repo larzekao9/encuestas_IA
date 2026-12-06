@@ -12,7 +12,7 @@ const query = z.object({
   producto: optional(z.string().min(1)),
 });
 
-export async function dashboardController(params: unknown, model: AnalyticsModel) {
+export function readFilters(params: unknown) {
   const values = query.parse(params);
   // Hora de Bolivia
   const filters: Filters = {
@@ -21,6 +21,11 @@ export async function dashboardController(params: unknown, model: AnalyticsModel
     categoryId: values.categoria,
     productId: values.producto,
   };
+  return { values, filters };
+}
+
+export async function dashboardController(params: unknown, model: AnalyticsModel) {
+  const { values, filters } = readFilters(params);
   const [surveys, deliveries, options] = await Promise.all([
     model.surveys(filters),
     model.deliveries(filters),

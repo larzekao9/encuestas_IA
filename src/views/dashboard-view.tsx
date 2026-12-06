@@ -1,15 +1,17 @@
 import type { Dashboard } from "@/services/dashboard.service";
 import { HorizontalBars } from "./bar-chart";
+import { ReportPanel, type GenerateReport } from "./report-panel";
 
 interface Props {
   data: Dashboard;
   options: { categories: { id: string; name: string }[]; products: { id: string; name: string }[] };
   values: { desde?: string; hasta?: string; categoria?: string; producto?: string };
+  generateReport: GenerateReport;
 }
 
 const show = (value: number | null, suffix = "") => (value === null ? "—" : `${value}${suffix}`);
 
-export function DashboardView({ data, options, values }: Props) {
+export function DashboardView({ data, options, values, generateReport }: Props) {
   const tiles = [
     ["Encuestas enviadas", String(data.sent), ""],
     ["Tasa de respuesta", show(data.responseRate, " %"), `${data.answered} respondidas`],
@@ -19,7 +21,7 @@ export function DashboardView({ data, options, values }: Props) {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Dashboard</h1>
-      <form className="card flex flex-wrap items-end gap-3 text-sm">
+      <form className="card flex flex-wrap items-end gap-3 text-sm print:hidden">
         <label>Desde<input type="date" name="desde" defaultValue={values.desde} className="input" /></label>
         <label>Hasta<input type="date" name="hasta" defaultValue={values.hasta} className="input" /></label>
         <label>Categoría
@@ -47,6 +49,8 @@ export function DashboardView({ data, options, values }: Props) {
           </div>
         ))}
       </div>
+
+      <ReportPanel key={JSON.stringify(values)} values={values} generate={generateReport} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">

@@ -1,5 +1,5 @@
 // Textos y clasificación de respaldo cuando la IA no responde bien
-import type { AnalysisInput, FollowUpInput, QuestionInput } from "@/integrations/ai/types";
+import type { AnalysisInput, FollowUpInput, QuestionInput, ReportInput } from "@/integrations/ai/types";
 import { detectGrave, detectTopics, hasLowScore, MAX_FOLLOW_UPS } from "./survey-rules";
 
 export const templateQuestion = ({ productName }: QuestionInput) => ({
@@ -40,4 +40,10 @@ export function templateFollowUp({ asked, productName, transcript }: FollowUpInp
 export const templateCriterion = ({ topic }: { topic: string }) => ({
   pregunta: `¿Cómo calificaría ${topic.toLowerCase()}?`.slice(0, 200),
   opciones: ["Mal", "Regular", "Bien"],
+});
+
+export const templateReport = ({ figures }: ReportInput) => ({
+  resumen: figures.join(" "),
+  hallazgos: [] as string[],
+  recomendaciones: ["Revisar las alertas abiertas y contactar a los clientes con notas bajas."],
 });

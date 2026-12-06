@@ -1,3 +1,4 @@
+import { generateReport } from "@/app/actions/report";
 import { requireUser } from "@/app/auth";
 import { dashboardController } from "@/controllers/dashboard.controller";
 import { getContainer } from "@/lib/container";
@@ -7,5 +8,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   await requireUser();
   const { surveys, analytics } = getContainer();
   await surveys.expireStale();
-  return <DashboardView {...await dashboardController(await searchParams, analytics)} />;
+  return <DashboardView {...await dashboardController(await searchParams, analytics)} generateReport={generateReport} />;
 }

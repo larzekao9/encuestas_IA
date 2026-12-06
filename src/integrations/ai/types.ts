@@ -24,11 +24,18 @@ export interface FollowUpInput extends Scores {
   badCriterion?: string;
 }
 
+// Cifras ya calculadas por el código y frases de clientes, sin nombres ni teléfonos
+export interface ReportInput {
+  figures: string[];
+  comments: string[];
+}
+
 export type AiTask = { system: string; prompt: string; schema: z.ZodType } & (
   | { kind: "question"; input: QuestionInput }
   | { kind: "analysis"; input: AnalysisInput }
   | { kind: "followup"; input: FollowUpInput }
   | { kind: "criterion"; input: { topic: string } }
+  | { kind: "report"; input: ReportInput }
 );
 
 export interface AIProvider {
