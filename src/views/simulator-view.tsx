@@ -2,6 +2,7 @@ import Link from "next/link";
 import { productNames, productScores, readAnswers, readForm, readProducts } from "@/services/survey-form";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import { Conversation } from "./conversation";
+import { ScrollToNew } from "./scroll-to-new";
 import { SENTIMENT, SEVERITY, SURVEY_STATUS } from "./labels";
 import { ActionForm, Submit, type FormAction } from "./ui";
 
@@ -57,6 +58,7 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
         <h1 className="text-lg font-bold">WhatsApp de {survey.order.customer.name}</h1>
         <div className="space-y-3 rounded-lg bg-stone-200 p-3">
           <Conversation messages={survey.messages} />
+          <ScrollToNew count={survey.messages.length} />
           {!readOnly && survey.status === "SENT" && (
             <ActionForm action={submitSurvey} className="card space-y-3">
               {hidden}

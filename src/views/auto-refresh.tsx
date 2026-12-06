@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const SECONDS = 4;
+const SECONDS = 2;
 
 // Vuelve a pedir los datos de la pantalla sin recargarla: lo escrito en formularios se conserva
 export function AutoRefresh() {
