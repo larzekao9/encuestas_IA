@@ -26,8 +26,14 @@ export function heuristicAnalysis(input: AnalysisInput) {
   } as const;
 }
 
-export function templateFollowUp({ asked, productName, transcript }: FollowUpInput) {
+export function templateFollowUp({ asked, productName, transcript, serious }: FollowUpInput) {
   const done = asked >= MAX_FOLLOW_UPS;
+  if (serious && !done) {
+    const mensaje = asked === 0
+      ? "Lamentamos mucho lo ocurrido. ¿Desde cuándo pasa y a cuántos animales afecta?"
+      : "Gracias. ¿Qué señales notó en los animales?";
+    return { mensaje, completado: false, derivar: false };
+  }
   const message =
     asked === 0 && transcript.some((m) => m.author === "cliente")
       ? "Gracias por su comentario. ¿Podría darnos un poco más de detalle?"

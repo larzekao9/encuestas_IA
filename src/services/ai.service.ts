@@ -25,15 +25,15 @@ export const analysisSchema = z.object({
   requiereSeguimiento: z.boolean(),
 });
 
-const followUpSchema = (severalProducts?: boolean) =>
+const followUpSchema = (severalProducts?: boolean, serious?: boolean) =>
   z
   .object({
     mensaje: z.string().min(1).max(400),
     completado: z.boolean(),
     derivar: z.boolean(),
   })
-  // Si la conversación sigue, el mensaje tiene que preguntar algo
-  .refine((f) => f.completado || f.derivar || f.mensaje.includes("?"), "repregunta sin pregunta")
+  // Si la conversación sigue, el mensaje tiene que preguntar algo (en un caso grave, siempre)
+  .refine((f) => (!serious && (f.completado || f.derivar)) || f.mensaje.includes("?"), "repregunta sin pregunta")
   // Con un solo producto, preguntar cuál es (o qué pedido) no tiene sentido
   .refine((f) => severalProducts || !/(cu[aá]l|qu[eé])\s+(fue\s+|es\s+|era\s+)?(el\s+)?(producto|pedido)/i.test(f.mensaje), "pregunta lo que ya se sabe")
   .refine((f) => !/(^|[\s¿¡,])(podr[ií]as|puedes|tienes|quieres|notaste|tu|tus)(?=[\s?.,!]|$)/i.test(f.mensaje), "tutea al cliente");
@@ -200,7 +200,7 @@ export function createAiService(provider: AIProvider) {
     },
 
     async followUp(input: FollowUpInput) {
-      const schema = followUpSchema(input.severalProducts);
+      const schema = followUpSchema(input.severalProducts, input.serious);
       const { data } = await run(
         {
           kind: "followup",
@@ -219,7 +219,9 @@ export function createAiService(provider: AIProvider) {
             "- No repitas lo que el cliente ya dijo.",
             `- Ya sabes que el producto es ${input.productName} y cuál es el pedido: NUNCA preguntes cuál producto o cuál pedido.`,
             "- No diagnostiques, no recomiendes dosis ni tratamientos, no prometas cambios ni descuentos.",
-            "- derivar es true SOLO si el cliente ya dijo que hay animales enfermos o muertos, o producto vencido o contaminado. No preguntes por eso si no lo mencionó.",
+            input.serious
+              ? "- CASO GRAVE: antes de que lo atienda el equipo, profundiza. Pregunta UN dato que todavía falte: qué señales tiene el animal o el producto, desde cuándo, cuántos animales o si dejó de dar el producto. Muestra preocupación en pocas palabras. Pon derivar y completado en false."
+              : "- derivar es true SOLO si el cliente ya dijo que hay animales enfermos o muertos, o producto vencido o contaminado. No preguntes por eso si no lo mencionó.",
             "- Si pregunta otra cosa, di que el equipo lo contactará.",
             "- Cuando ya tengas el motivo, pon completado en true y en mensaje solo agradece.",
           ].join("\n"),

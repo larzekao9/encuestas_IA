@@ -94,10 +94,15 @@ describe("respuestas", () => {
     expect(survey.alert).toBeNull();
   });
 
-  it("un caso grave crea alerta y deriva a una persona", async () => {
+  it("un caso grave alerta al equipo de inmediato, profundiza y después deriva", async () => {
     const { id } = await deliveredSurvey();
     await surveys.submitForm(id, bad);
     await surveys.receiveMessage(id, "Se me murieron tres pollos", "c");
+    const open = await surveys.get(id);
+    expect(open.status).toBe("FOLLOW_UP");
+    expect(open.alert).toMatchObject({ status: "OPEN", handoffAt: null });
+    expect(open.messages.at(-1)?.body).toContain("?");
+    await surveys.receiveMessage(id, "Desde ayer", "d");
     const survey = await surveys.get(id);
     expect(survey.status).toBe("COMPLETED");
     expect(survey.analysis?.severity).toBe("HIGH");

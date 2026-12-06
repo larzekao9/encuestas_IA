@@ -160,12 +160,14 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
   const alertReason = (analysis: SurveyAnalysis) =>
     analysis.temas.join(", ") || analysis.resumen;
 
+  // Con una alerta abierta (caso grave) o a pedido de la IA, pasa al equipo
   async function close(surveyId: string, handoffReason?: string) {
     const survey = await load(surveyId);
     const analysis = await analyze(survey);
-    const handoff = handoffReason !== undefined || analysis.gravedad === "alta";
+    const handoff = handoffReason !== undefined || analysis.gravedad === "alta" || !!survey.alert;
     if (handoff) {
-      const reason = handoffReason || alertReason(analysis);
+      const reason =
+        handoffReason || (analysis.gravedad === "alta" ? alertReason(analysis) : survey.alert!.reason);
       await surveys.openAlert(surveyId, reason, now());
       await whatsapp.handoff(survey.kapsoExecutionId, reason);
       await say(survey, "BOT", readForm(survey.form).handoff);
@@ -177,8 +179,10 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
 
   async function ask(surveyId: string) {
     const survey = await load(surveyId);
+    const serious = !!survey.alert;
     // La entrega fue lo peor y el comentario no la explica: se pregunta por ella primero
     if (
+      !serious &&
       survey.followUpCount === 0 &&
       survey.deliveryScore! <= readForm(survey.form).lowScore &&
       survey.deliveryScore! <= worstProduct(survey).score &&
@@ -186,13 +190,14 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     ) {
       return { mensaje: `¿Qué pasó con la entrega de su pedido ${survey.order.code}?`, completado: false, derivar: false };
     }
-    if (survey.followUpCount === 0 && unclearProduct(survey)) {
+    if (!serious && survey.followUpCount === 0 && unclearProduct(survey)) {
       const names = productScores(survey).map((p) => p.name);
       return { mensaje: `¿Sobre cuál producto es su comentario: ${names.slice(0, -1).join(", ")} o ${names.at(-1)}?`, completado: false, derivar: false };
     }
     const worst = worstProduct(survey);
     return ai.followUp({
       ...scoresOf(survey),
+      serious,
       orderCode: survey.order.code,
       productName: worst.name,
       productScore: worst.score,
@@ -306,9 +311,11 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
 
       // El análisis se guarda de inmediato: el dashboard ya ve la respuesta
       const analysis = await analyze(await load(surveyId));
-      if (analysis.gravedad === "alta") return close(surveyId, alertReason(analysis));
+      // Caso grave: el equipo ve la alerta ya, y la IA profundiza antes de cerrar
+      if (analysis.gravedad === "alta") await surveys.openAlert(surveyId, alertReason(analysis), null);
+      const serious = !!(await load(surveyId)).alert;
 
-      const needsFollowUp = hasLowScore(answer, form.lowScore) || otherProducts.some((p) => p.score! <= form.lowScore) || answers.some((a) => a.bad) || (!!answer.comment && analysis.requiereSeguimiento);
+      const needsFollowUp = serious || hasLowScore(answer, form.lowScore) || otherProducts.some((p) => p.score! <= form.lowScore) || answers.some((a) => a.bad) || (!!answer.comment && analysis.requiereSeguimiento);
       if (!needsFollowUp) return close(surveyId);
 
       const next = await ask(surveyId);
@@ -335,12 +342,13 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
         if (grave.length) await surveys.openAlert(surveyId, grave.join(", "), now());
         return;
       }
-      if (grave.length) return close(surveyId, grave.join(", "));
+      if (grave.length) await surveys.openAlert(surveyId, grave.join(", "), null);
       if (before.followUpCount >= MAX_FOLLOW_UPS) return close(surveyId);
 
+      const serious = grave.length > 0 || !!before.alert;
       const next = await ask(surveyId);
-      if (next.derivar) return close(surveyId, "La IA indicó que debe atenderlo una persona");
-      if (next.completado) return close(surveyId);
+      if (!serious && next.derivar) return close(surveyId, "La IA indicó que debe atenderlo una persona");
+      if (!serious && next.completado) return close(surveyId);
       await say(await load(surveyId), "AI", next.mensaje);
       await surveys.update(surveyId, { followUpCount: before.followUpCount + 1 });
     },

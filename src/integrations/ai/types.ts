@@ -24,6 +24,8 @@ export interface FollowUpInput extends Scores {
   badCriterion?: string;
   // Hay varios productos en el pedido: preguntar a cuál se refiere es válido
   severalProducts?: boolean;
+  // Caso grave ya detectado: profundizar antes de que lo tome el equipo
+  serious?: boolean;
 }
 
 // Cifras ya calculadas por el código y frases de clientes, sin nombres ni teléfonos
