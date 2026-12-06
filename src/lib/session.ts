@@ -2,11 +2,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "proani_session";
 export const SESSION_SECONDS = 8 * 3600;
+// Con "Recordar mis datos"
+export const REMEMBER_SECONDS = 30 * 24 * 3600;
+export const EMAIL_COOKIE = "proani_email";
 
 const sign = (data: string, secret: string) => createHmac("sha256", secret).update(data).digest("hex");
 
-export function createToken(userId: string, secret: string, now = Date.now()): string {
-  const data = `${userId}.${now + SESSION_SECONDS * 1000}`;
+export function createToken(userId: string, secret: string, now = Date.now(), seconds = SESSION_SECONDS): string {
+  const data = `${userId}.${now + seconds * 1000}`;
   return `${data}.${sign(data, secret)}`;
 }
 

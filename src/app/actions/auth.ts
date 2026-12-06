@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginController } from "@/controllers/auth.controller";
 import { getContainer, sessionSecret } from "@/lib/container";
-import { createToken, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
+import { createToken, EMAIL_COOKIE, REMEMBER_SECONDS, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
 import { guard, type ActionState } from "./guard";
 
 export async function login(_: ActionState, data: FormData): Promise<ActionState> {
@@ -13,13 +13,19 @@ export async function login(_: ActionState, data: FormData): Promise<ActionState
     userId = await loginController(Object.fromEntries(data), getContainer().users);
   });
   if (state.error) return state;
-  (await cookies()).set(SESSION_COOKIE, createToken(userId, sessionSecret()), {
+  const remember = data.get("remember") === "on";
+  const seconds = remember ? REMEMBER_SECONDS : SESSION_SECONDS;
+  const store = await cookies();
+  const options = {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: SESSION_SECONDS,
     path: "/",
-  });
+  } as const;
+  store.set(SESSION_COOKIE, createToken(userId, sessionSecret(), Date.now(), seconds), { ...options, maxAge: seconds });
+  // Solo se recuerda el correo; la contraseña la guarda el navegador, nunca la aplicación
+  if (remember) store.set(EMAIL_COOKIE, String(data.get("email")), { ...options, maxAge: REMEMBER_SECONDS });
+  else store.delete(EMAIL_COOKIE);
   redirect("/pedidos");
 }
 
