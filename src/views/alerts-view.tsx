@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { AlertDetail } from "@/models/alert.model";
+import { productNames } from "@/services/survey-form";
 import { Conversation } from "./conversation";
 import { ALERT_STATUS, formatDate, SEVERITY } from "./labels";
 import { ActionForm, Submit, type FormAction } from "./ui";
@@ -17,7 +18,7 @@ export function AlertsView({ alerts }: { alerts: AlertDetail[] }) {
               <tr key={a.id}>
                 <td><Link href={`/alertas/${a.id}`} className="underline">{formatDate(a.createdAt)}</Link></td>
                 <td>{a.survey.order.customer.name}</td>
-                <td>{a.survey.product.name}</td>
+                <td>{productNames(a.survey)}</td>
                 <td>{a.reason}</td>
                 <td>{ALERT_STATUS[a.status]}</td>
                 <td>{a.assignee?.name ?? "Sin asignar"}</td>
@@ -41,7 +42,7 @@ export function AlertDetailView({ alert, users, action }: {
       <section className="space-y-3">
         <h1 className="text-lg font-bold">Alerta · {survey.order.customer.name}</h1>
         <p className="text-sm">
-          {survey.order.code} · {survey.product.name} · {survey.order.customer.phone}
+          {survey.order.code} · {productNames(survey)} · {survey.order.customer.phone}
           {survey.analysis && ` · Gravedad ${SEVERITY[survey.analysis.severity].toLowerCase()}`}
         </p>
         <p className="card text-sm"><strong>Motivo:</strong> {alert.reason}</p>

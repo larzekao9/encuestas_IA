@@ -1,6 +1,7 @@
 import type { AnalyticsModel, Filters } from "@/models/analytics.model";
 import type { AiService } from "./ai.service";
 import { computeDashboard } from "./dashboard.service";
+import { productNames } from "./survey-form";
 import { ValidationError } from "@/lib/errors";
 
 const MAX_COMMENTS = 40;
@@ -9,7 +10,7 @@ export function createReportService({ analytics, ai }: { analytics: AnalyticsMod
   return {
     async generate(filters: Filters) {
       const [surveys, deliveries] = await Promise.all([analytics.surveys(filters), analytics.deliveries(filters)]);
-      const d = computeDashboard(surveys, deliveries);
+      const d = computeDashboard(surveys, deliveries, filters);
       if (!d.answered) throw new ValidationError("No hay encuestas respondidas en este período");
 
       const serious = surveys.filter((s) => s.analysis?.severity === "HIGH").length;
@@ -23,7 +24,7 @@ export function createReportService({ analytics, ai }: { analytics: AnalyticsMod
       ];
       const comments = surveys
         .filter((s) => s.analysis)
-        .map((s) => `${s.product.name}: ${s.analysis!.customerQuote || s.analysis!.summary}`)
+        .map((s) => `${productNames(s)}: ${s.analysis!.customerQuote || s.analysis!.summary}`)
         .slice(-MAX_COMMENTS);
 
       const report = await ai.report({ figures, comments });

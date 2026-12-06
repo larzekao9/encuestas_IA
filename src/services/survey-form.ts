@@ -45,6 +45,26 @@ export interface ExtraAnswer {
   bad: boolean;
 }
 
+// Producto adicional del pedido (el principal usa productScore)
+export interface ProductRating {
+  productId: string;
+  categoryId: string;
+  name: string;
+  question: string;
+  score: number | null;
+}
+
+export const readProducts = (stored: unknown): ProductRating[] => (Array.isArray(stored) ? (stored as ProductRating[]) : []);
+
+export const productNames = (survey: { product: { name: string }; otherProducts: unknown }) =>
+  [survey.product.name, ...readProducts(survey.otherProducts).map((p) => p.name)].join(", ");
+
+// Todos los productos calificados, el principal primero
+export const productScores = (survey: { product: { name: string }; productScore: number | null; otherProducts: unknown }) => [
+  { name: survey.product.name, score: survey.productScore },
+  ...readProducts(survey.otherProducts).map(({ name, score }) => ({ name, score })),
+];
+
 const LABELS = ["Muy mal", "Mal", "Regular", "Bien", "Excelente"];
 
 export const DEFAULT_FORM: SurveyForm = {

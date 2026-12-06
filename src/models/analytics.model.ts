@@ -12,14 +12,15 @@ export function createAnalyticsModel(db: Db) {
   return {
     surveys: ({ from, to, categoryId, productId }: Filters) =>
       db.survey.findMany({
-        where: { sentAt: { not: null, gte: from, lte: to }, productId, product: { categoryId } },
+        // Cuenta si el producto o la categoría aparece en cualquier línea del pedido
+        where: { sentAt: { not: null, gte: from, lte: to }, order: { items: { some: { productId, product: { categoryId } } } } },
         include: { product: true, analysis: true },
       }),
 
     deliveries: ({ from, to, categoryId, productId }: Filters) => {
-      const primary: Prisma.OrderItemWhereInput = { isPrimary: true, productId, product: { categoryId } };
+      const item: Prisma.OrderItemWhereInput = { productId, product: { categoryId } };
       return db.order.findMany({
-        where: { status: "DELIVERED", deliveredAt: { gte: from, lte: to }, items: { some: primary } },
+        where: { status: "DELIVERED", deliveredAt: { gte: from, lte: to }, items: { some: item } },
         include: { deliveryPerson: true, survey: true },
       });
     },

@@ -31,5 +31,5 @@ export async function dashboardController(params: unknown, model: AnalyticsModel
     model.deliveries(filters),
     model.filterOptions(),
   ]);
-  return { data: computeDashboard(surveys, deliveries), options, values };
+  return { data: computeDashboard(surveys, deliveries, filters), options, values };
 }

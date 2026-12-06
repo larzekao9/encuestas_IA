@@ -19,7 +19,7 @@ export async function submitFormController(data: FormData, surveys: SurveyServic
   if (!parsed.success) throw new ValidationError(parsed.error.issues.map((i) => i.message).join(". "));
   const { surveyId, ...values } = parsed.data;
   const extra = Object.fromEntries(
-    [...data].filter(([name]) => name.startsWith("c_")).map(([name, value]) => [name, Number(value)]),
+    [...data].filter(([name]) => name.startsWith("c_") || name.startsWith("p_")).map(([name, value]) => [name, Number(value)]),
   );
   await surveys.submitForm(surveyId, values, extra);
 }

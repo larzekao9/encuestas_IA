@@ -25,7 +25,8 @@ export const analysisSchema = z.object({
   requiereSeguimiento: z.boolean(),
 });
 
-const followUpSchema = z
+const followUpSchema = (severalProducts?: boolean) =>
+  z
   .object({
     mensaje: z.string().min(1).max(400),
     completado: z.boolean(),
@@ -33,8 +34,8 @@ const followUpSchema = z
   })
   // Si la conversación sigue, el mensaje tiene que preguntar algo
   .refine((f) => f.completado || f.derivar || f.mensaje.includes("?"), "repregunta sin pregunta")
-  // El producto y el pedido ya se conocen: preguntarlos no tiene sentido
-  .refine((f) => !/(cu[aá]l|qu[eé])\s+(fue\s+|es\s+|era\s+)?(el\s+)?(producto|pedido)/i.test(f.mensaje), "pregunta lo que ya se sabe")
+  // Con un solo producto, preguntar cuál es (o qué pedido) no tiene sentido
+  .refine((f) => severalProducts || !/(cu[aá]l|qu[eé])\s+(fue\s+|es\s+|era\s+)?(el\s+)?(producto|pedido)/i.test(f.mensaje), "pregunta lo que ya se sabe")
   .refine((f) => !/(^|[\s¿¡,])(podr[ií]as|puedes|tienes|quieres|notaste|tu|tus)(?=[\s?.,!]|$)/i.test(f.mensaje), "tutea al cliente");
 
 export type SurveyAnalysis = Omit<z.infer<typeof analysisSchema>, "temas"> & { temas: string[]; isFallback: boolean };
@@ -200,11 +201,12 @@ export function createAiService(provider: AIProvider) {
     },
 
     async followUp(input: FollowUpInput) {
+      const schema = followUpSchema(input.severalProducts);
       const { data } = await run(
         {
           kind: "followup",
           input,
-          schema: followUpSchema,
+          schema,
           system: [
             BASE,
             `Eres asistente de posventa de PROANI. Pedido ${input.orderCode}, producto ${input.productName}. Calificaciones: entrega ${input.deliveryScore}/5, producto ${input.productScore}/5, recomendación ${input.recommendScore}/10.`,
@@ -229,7 +231,7 @@ export function createAiService(provider: AIProvider) {
             "Escribe tu siguiente mensaje.",
           ].join("\n"),
         },
-        followUpSchema,
+        schema,
         () => templateFollowUp(input),
       );
       return data;

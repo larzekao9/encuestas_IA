@@ -142,6 +142,8 @@ model Survey {
   // Copia de la encuesta tal como se envió: editarla no afecta a las ya enviadas
   form             Json?
   extraAnswers     Json?
+  // Notas de los productos que no son el principal
+  otherProducts    Json?
   followUpCount    Int          @default(0)
   kapsoExecutionId String?      @unique
   trackingId       String?

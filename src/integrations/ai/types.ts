@@ -22,6 +22,8 @@ export interface FollowUpInput extends Scores {
   asked: number;
   // Primer criterio propio mal calificado
   badCriterion?: string;
+  // Hay varios productos en el pedido: preguntar a cuál se refiere es válido
+  severalProducts?: boolean;
 }
 
 // Cifras ya calculadas por el código y frases de clientes, sin nombres ni teléfonos

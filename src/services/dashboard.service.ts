@@ -1,6 +1,6 @@
 // Todas las cifras se calculan aquí con código; la IA solo aporta temas y sentimiento
 import type { AnalyticsModel, Filters } from "@/models/analytics.model";
-import { readAnswers } from "./survey-form";
+import { readAnswers, readProducts } from "./survey-form";
 
 type SurveyRow = Awaited<ReturnType<AnalyticsModel["surveys"]>>[number];
 type DeliveryRow = Awaited<ReturnType<AnalyticsModel["deliveries"]>>[number];
@@ -10,10 +10,23 @@ const average = (values: number[]) =>
 
 const percent = (part: number, total: number) => (total ? Math.round((part / total) * 100) : null);
 
-export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]) {
+// Notas de todos los productos del pedido; con filtro, solo las del producto o categoría elegidos
+function productRatings(s: SurveyRow, { productId, categoryId }: Filters) {
+  return [
+    { productId: s.productId, categoryId: s.product.categoryId, name: s.product.name, score: s.productScore },
+    ...readProducts(s.otherProducts),
+  ].filter(
+    (p): p is typeof p & { score: number } =>
+      p.score !== null && (!productId || p.productId === productId) && (!categoryId || p.categoryId === categoryId),
+  );
+}
+
+export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[], filters: Filters = {}) {
   const answered = surveys.filter((s) => s.respondedAt);
   // Satisfacción: porcentaje de notas 4 y 5 (entrega y producto)
-  const notes = answered.flatMap((s) => [s.deliveryScore, s.productScore]).filter((n): n is number => n !== null);
+  const notes = answered
+    .flatMap((s) => [s.deliveryScore, ...productRatings(s, filters).map((p) => p.score)])
+    .filter((n): n is number => n !== null);
   const recommend = answered.map((s) => s.recommendScore).filter((n): n is number => n !== null);
   const promoters = recommend.filter((n) => n >= 9).length;
   const detractors = recommend.filter((n) => n <= 6).length;
@@ -21,8 +34,8 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
   const byProduct = new Map<string, number[]>();
   const topics = new Map<string, number>();
   for (const s of answered) {
-    if (s.productScore !== null) {
-      byProduct.set(s.product.name, [...(byProduct.get(s.product.name) ?? []), s.productScore]);
+    for (const { name, score } of productRatings(s, filters)) {
+      byProduct.set(name, [...(byProduct.get(name) ?? []), score]);
     }
     if (s.analysis && s.analysis.sentiment !== "POSITIVE") {
       for (const topic of s.analysis.topics) topics.set(topic, (topics.get(topic) ?? 0) + 1);

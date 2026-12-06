@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { readAnswers, readForm } from "@/services/survey-form";
+import { productNames, productScores, readAnswers, readForm, readProducts } from "@/services/survey-form";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import { Conversation } from "./conversation";
 import { SENTIMENT, SEVERITY, SURVEY_STATUS } from "./labels";
@@ -17,7 +17,7 @@ export function SimulatorListView({ surveys }: { surveys: Conversations }) {
         {surveys.map((s) => (
           <li key={s.id}>
             <Link href={`/simulador/${s.id}`} className="card block hover:bg-stone-100">
-              <strong>{s.order.customer.name}</strong> · {s.order.code} · {s.product.name} · {SURVEY_STATUS[s.status]}
+              <strong>{s.order.customer.name}</strong> · {s.order.code} · {productNames(s)} · {SURVEY_STATUS[s.status]}
             </Link>
           </li>
         ))}
@@ -62,6 +62,9 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
               {hidden}
               <Scale name="deliveryScore" legend={`${form.delivery.text} (1 a 5)`} from={1} to={5} />
               <Scale name="productScore" legend={`${survey.productQuestion} (1 a 5)`} from={1} to={5} />
+              {readProducts(survey.otherProducts).map((p) => (
+                <Scale key={p.productId} name={`p_${p.productId}`} legend={`${p.question} (1 a 5)`} from={1} to={5} />
+              ))}
               <Scale name="recommendScore" legend={form.recommend.text} from={0} to={10} />
               {form.criteria.map((c) => (
                 <fieldset key={c.id}>
@@ -94,7 +97,10 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
       </section>
       <aside className="card h-fit space-y-1 text-sm">
         <h2 className="font-semibold">Vista del encargado</h2>
-        <p>Pedido {survey.order.code} · {survey.product.name}</p>
+        <p>Pedido {survey.order.code}</p>
+        {productScores(survey).map((p) => (
+          <p key={p.name}>{p.name}: <strong>{p.score === null ? "sin nota" : `${p.score} de 5`}</strong></p>
+        ))}
         <p>Estado: {SURVEY_STATUS[survey.status]}</p>
         {readAnswers(survey.extraAnswers).map((a) => (
           <p key={a.id} className={a.bad ? "text-red-700" : undefined}>{a.question} <strong>{a.label}</strong></p>

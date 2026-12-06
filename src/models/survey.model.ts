@@ -64,11 +64,8 @@ export function createSurveyModel(db: Db) {
       db.survey.update({ where: { id }, data }),
 
     // false si otra respuesta se guardó entre medio
-    async saveAnswers(id: string, seenAt: Date, extraAnswers: Prisma.InputJsonValue) {
-      const { count } = await db.survey.updateMany({
-        where: { id, status: "SENT", updatedAt: seenAt },
-        data: { extraAnswers },
-      });
+    async saveAnswers(id: string, seenAt: Date, data: Pick<Prisma.SurveyUncheckedUpdateManyInput, "extraAnswers" | "otherProducts">) {
+      const { count } = await db.survey.updateMany({ where: { id, status: "SENT", updatedAt: seenAt }, data });
       return count === 1;
     },
 

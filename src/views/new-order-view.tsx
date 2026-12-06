@@ -23,7 +23,7 @@ export function NewOrderView({ options, action }: { options: OrderOptions; actio
           <legend className="font-semibold">Productos</legend>
           {[0, 1, 2].map((row) => (
             <div key={row} className="flex items-end gap-2">
-              <label className="flex-1 text-sm">{row === 0 ? "Producto principal (la encuesta pregunta por este)" : "Otro producto"}
+              <label className="flex-1 text-sm">{row === 0 ? "Producto (la encuesta pregunta por cada uno)" : "Otro producto (opcional)"}
                 <select name="productId" required={row === 0} className="input">
                   <option value="">—</option>
                   {options.products.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.category.name}</option>)}

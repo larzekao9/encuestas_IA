@@ -1,5 +1,5 @@
 // Preguntas de la encuesta cuando se hace dentro del chat
-import type { ExtraAnswer, SurveyForm } from "./survey-form";
+import type { ExtraAnswer, ProductRating, SurveyForm } from "./survey-form";
 
 export type ScoreField = "deliveryScore" | "productScore" | "recommendScore";
 const SCORE_FIELDS: ScoreField[] = ["deliveryScore", "productScore", "recommendScore"];
@@ -23,6 +23,7 @@ export function nextStep(
   scores: Record<ScoreField, number | null>,
   answers: ExtraAnswer[],
   productQuestion: string,
+  others: ProductRating[] = [],
 ): Step {
   const pending = SCORE_FIELDS.find((f) => scores[f] === null);
   if (pending === "deliveryScore") {
@@ -30,6 +31,10 @@ export function nextStep(
   }
   if (pending === "productScore") {
     return { field: pending, question: productQuestion, titles: numbered(form.product.options), min: 1, max: 5 };
+  }
+  const other = others.find((p) => p.score === null);
+  if (other) {
+    return { field: `p_${other.productId}`, question: other.question, titles: numbered(form.product.options), min: 1, max: 5 };
   }
   if (pending === "recommendScore") return { field: pending, question: form.recommend.text, min: 0, max: 10 };
 
