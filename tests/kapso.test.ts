@@ -83,7 +83,11 @@ describe("webhook de Kapso", () => {
     await receive(choice, "unica");
     expect(await db.message.count({ where: { surveyId: id } })).toBe(messages);
 
-    await receive(text("muy bueno")); // no es una nota: repregunta
+    await receive(text("muy bueno")); // no es una nota: explica cómo responder
+    await receive(text("2+2 ?")); // una cuenta tampoco es una nota
+    expect((await db.survey.findUniqueOrThrow({ where: { id } })).productScore).toBeNull();
+    const help = await db.message.findFirstOrThrow({ where: { surveyId: id, direction: "OUTBOUND" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+    expect(help.body).toContain("escriba un número del 1 al 5");
     await receive(text("4"));
     await receive(text("9"));
     await receive(text("no"));

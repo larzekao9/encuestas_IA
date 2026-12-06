@@ -57,7 +57,7 @@ export function parseAnswer(step: Step, text: string, choiceId?: string): number
     const index = step.titles!.findIndex((t) => normalize(t) === normalize(text));
     if (index >= 0) return index + 1;
   }
-  const raw = choiceId ? choiceId.split(":").at(-1)! : text.trim().match(/^(\d{1,2})\b/)?.[1];
+  const raw = choiceId ? choiceId.split(":").at(-1)! : text.trim().match(/^(\d{1,2})(?!\d)[\s\p{L}.,!-]*$/u)?.[1];
   if (raw === undefined) return null;
   const value = Number(raw);
   return value >= step.min! && value <= step.max! ? value : null;

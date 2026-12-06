@@ -115,11 +115,16 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     }
   }
 
-  // Envía la pregunta que falta; con invalid avisa que no se entendió la respuesta
+  // Envía la pregunta que falta; con invalid explica quién escribe y cómo responder
   async function askNext(surveyId: string, invalid: boolean) {
     const survey = await load(surveyId);
-    const { field, question, titles } = stepOf(survey);
-    const body = invalid ? `No entendí su respuesta. ${question}` : question;
+    const { field, question, titles, min, max } = stepOf(survey);
+    const how = titles
+      ? `toque *Elegir respuesta* o escriba un número del ${min} al ${max}`
+      : `escriba solo un número del ${min} al ${max}`;
+    const body = invalid
+      ? `No entendí su respuesta. Soy el asistente de PROANI y esta es una encuesta sobre su pedido ${survey.order.code}. Para responder, ${how}.\n\n${question}`
+      : question;
     if (titles) {
       await whatsapp.sendChoices(survey.order.customer.phone, body, choicesFor(surveyId, field, titles));
       await surveys.addMessage({ surveyId, direction: "OUTBOUND", author: "BOT", body, createdAt: now() });
