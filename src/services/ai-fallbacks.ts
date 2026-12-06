@@ -3,7 +3,7 @@ import type { AnalysisInput, FollowUpInput, QuestionInput } from "@/integrations
 import { detectGrave, detectTopics, hasLowScore, MAX_FOLLOW_UPS } from "./survey-rules";
 
 export const templateQuestion = ({ productName }: QuestionInput) => ({
-  pregunta: `¿Cómo calificaría el resultado de ${productName}?`,
+  pregunta: `¿Cómo le fue con ${productName}?`,
 });
 
 export function heuristicAnalysis(input: AnalysisInput) {
@@ -26,10 +26,12 @@ export function heuristicAnalysis(input: AnalysisInput) {
   } as const;
 }
 
-export function templateFollowUp({ asked, productName }: FollowUpInput) {
+export function templateFollowUp({ asked, productName, transcript }: FollowUpInput) {
   const done = asked >= MAX_FOLLOW_UPS;
   const message =
-    asked === 0
+    asked === 0 && transcript.some((m) => m.author === "cliente")
+      ? "Gracias por su comentario. ¿Podría darnos un poco más de detalle?"
+      : asked === 0
       ? `Lamentamos que algo no haya salido bien. ¿Podría contarnos qué pasó con su pedido de ${productName}?`
       : "Gracias. ¿Hay algún otro detalle que debamos saber?";
   return { mensaje: done ? "Gracias por contarnos." : message, completado: done, derivar: false };

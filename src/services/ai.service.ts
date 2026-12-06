@@ -5,9 +5,14 @@ import { logger } from "@/lib/logger";
 import { heuristicAnalysis, templateCriterion, templateFollowUp, templateQuestion } from "./ai-fallbacks";
 import { detectGrave, GRAVE_TOPICS, TOPICS } from "./survey-rules";
 
-// Una sola pregunta: dos juntas no se pueden responder con una nota
+// Una sola pregunta, y que se responda con la escala "Muy mal … Excelente" (no con sí o no)
 const questionSchema = z.object({
-  pregunta: z.string().min(8).max(160).refine((q) => q.split("?").length === 2, "más de una pregunta"),
+  pregunta: z
+    .string()
+    .min(8)
+    .max(160)
+    .refine((q) => q.split("?").length === 2, "más de una pregunta")
+    .refine((q) => /^¿Cómo\s/.test(q), "no se responde con la escala"),
 });
 
 // El orden importa: el modelo primero resume lo que se dijo y después clasifica
@@ -20,11 +25,14 @@ export const analysisSchema = z.object({
   requiereSeguimiento: z.boolean(),
 });
 
-const followUpSchema = z.object({
-  mensaje: z.string().min(1).max(400),
-  completado: z.boolean(),
-  derivar: z.boolean(),
-});
+const followUpSchema = z
+  .object({
+    mensaje: z.string().min(1).max(400),
+    completado: z.boolean(),
+    derivar: z.boolean(),
+  })
+  // Si la conversación sigue, el mensaje tiene que preguntar algo
+  .refine((f) => f.completado || f.derivar || f.mensaje.includes("?"), "repregunta sin pregunta");
 
 export type SurveyAnalysis = Omit<z.infer<typeof analysisSchema>, "temas"> & { temas: string[]; isFallback: boolean };
 
@@ -65,7 +73,7 @@ export function createAiService(provider: AIProvider) {
     model: provider.model,
 
     // Subir la versión al cambiar las instrucciones, para regenerar las preguntas
-    guideHash: (guide: string) => createHash("sha256").update(`v2:${guide}`).digest("hex").slice(0, 16),
+    guideHash: (guide: string) => createHash("sha256").update(`v3:${guide}`).digest("hex").slice(0, 16),
 
     async productQuestion(input: QuestionInput) {
       const { data, isFallback } = await run(
@@ -74,7 +82,13 @@ export function createAiService(provider: AIProvider) {
           input,
           schema: questionSchema,
           system: `${BASE} Redactas preguntas de encuesta para clientes de una empresa de nutrición animal. No inventes características del producto.`,
-          prompt: `Escribe UNA pregunta de máximo 15 palabras para que el cliente califique el producto "${input.productName}" (categoría ${input.category}). Pregunta por UN solo aspecto, el más importante de esta guía: ${input.guide} Una sola oración con un solo signo de interrogación. No menciones la escala ni números.`,
+          prompt: [
+            `Escribe UNA pregunta de máximo 15 palabras para que el cliente califique el producto "${input.productName}" (categoría ${input.category}).`,
+            `Pregunta por UN solo aspecto, el más importante de esta guía: ${input.guide}`,
+            'El cliente SOLO puede responder: "Muy mal", "Mal", "Regular", "Bien" o "Excelente". La pregunta debe tener sentido con esas respuestas.',
+            'Debe empezar con "¿Cómo ". Nunca una pregunta de sí o no. No menciones la escala ni números.',
+            'Correcto: "¿Cómo aceptaron las aves el alimento?" Incorrecto: "¿Las aves aceptaron el alimento?"',
+          ].join("\n"),
         },
         questionSchema,
         () => templateQuestion(input),
@@ -156,7 +170,11 @@ export function createAiService(provider: AIProvider) {
             `Eres asistente de posventa de PROANI. Pedido ${input.orderCode}, producto ${input.productName}. Calificaciones: entrega ${input.deliveryScore}/5, producto ${input.productScore}/5, recomendación ${input.recommendScore}/10.`,
             "Tu única tarea es entender el motivo de la nota baja.",
             "- Una pregunta corta por mensaje, máximo 2 en total.",
-            `- Tu primer mensaje es una pregunta abierta sobre qué pasó con ${lowestAspect(input)}, nombrándolo así y sin sugerir problemas. Nunca digas "nota más baja".`,
+            "- Trata al cliente de usted, nunca de tú.",
+            // Si ya dejó un comentario, preguntar "qué pasó" sonaría a que no se leyó
+            input.transcript.some((m) => m.author === "cliente")
+              ? `- El cliente ya escribió: "${input.transcript.filter((m) => m.author === "cliente").at(-1)!.text}". No preguntes "qué pasó". Haz una sola pregunta para saber más sobre ESE mismo asunto, sin cambiar de tema.`
+              : `- Tu primer mensaje es una pregunta abierta sobre qué pasó con ${lowestAspect(input)}, nombrándolo así y sin sugerir problemas. Nunca digas "nota más baja".`,
             "- No repitas lo que el cliente ya dijo.",
             "- No diagnostiques, no recomiendes dosis ni tratamientos, no prometas cambios ni descuentos.",
             "- derivar es true SOLO si el cliente ya dijo que hay animales enfermos o muertos, o producto vencido o contaminado. No preguntes por eso si no lo mencionó.",

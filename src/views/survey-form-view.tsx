@@ -163,6 +163,7 @@ export function SurveyFormView({ initial, original, aiName, save, suggest }: Pro
           <section className="card space-y-2">
             <h2 className="font-semibold">Producto (nota 1 a 5)</h2>
             <Field label="Pregunta" max={200} placeholder="Vacío: la IA la escribe según el producto" value={form.product.text} onChange={(text) => change({ product: { ...form.product, text } })} />
+            <p className="text-xs text-stone-600">La pregunta debe poder responderse con estas notas. Mejor «¿Cómo…?» que una de sí o no.</p>
             <Scale options={form.product.options} onChange={(options) => change({ product: { ...form.product, options } })} />
           </section>
 
