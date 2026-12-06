@@ -36,7 +36,7 @@ const normalize = (text: string) =>
 const GRAVE: [RegExp, Topic][] = [
   [/\b(muri\w*|muert\w*|se (me )?mueren|mortandad|enferm\w*|diarrea|vomit\w*|intoxic\w*|envenen\w*)/, "animales enfermos o muertos"],
   [/\b(vencid\w*|caducad\w*)/, "producto vencido"],
-  [/\b(contaminad\w*|moho\w*|hongos?|gusanos?|gorgojos?|podrid\w*)/, "producto contaminado"],
+  [/\b(contaminad\w*|moho\w*|hongos?|gusanos?|gorgojos?|podrid\w*|pudri\w*|pudre\w*|ranci[oa]\w*)/, "producto contaminado"],
 ];
 const NEGATION = /\b(no|sin|ningun\w*|nada de|ni)\s+(\w+\s+){0,2}$/;
 

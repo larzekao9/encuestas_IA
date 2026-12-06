@@ -123,8 +123,18 @@ describe("IA con fallos", () => {
     expect(analysis).toMatchObject({ isFallback: true, temas: ["empaque dañado"] });
   });
 
+  it("descarta repreguntas absurdas o que tutean", async () => {
+    for (const mensaje of ["¿Cuál fue el producto que se pudrió?", "¿Podrías contarme qué pasó?"]) {
+      const bad_ai: AIProvider = { name: "roto", model: null, completeJson: async () => ({ mensaje, completado: false, derivar: false }) };
+      const next = await createAiService(bad_ai).followUp({ ...bad, orderCode: "P", productName: "X", transcript: [], asked: 0 });
+      expect(next.mensaje).toContain("¿Podría contarnos");
+    }
+  });
+
   it("detecta casos graves y respeta la negación", () => {
     expect(detectGrave("El producto tenía moho")).toEqual(["producto contaminado"]);
+    expect(detectGrave("Se pudrio")).toEqual(["producto contaminado"]);
+    expect(detectGrave("¿Podría venir antes? No se pudrió")).toEqual([]);
     expect(detectGrave("Ningún animal se enfermó y no tenía moho")).toEqual([]);
   });
 });

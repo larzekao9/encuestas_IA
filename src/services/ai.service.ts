@@ -32,7 +32,10 @@ const followUpSchema = z
     derivar: z.boolean(),
   })
   // Si la conversación sigue, el mensaje tiene que preguntar algo
-  .refine((f) => f.completado || f.derivar || f.mensaje.includes("?"), "repregunta sin pregunta");
+  .refine((f) => f.completado || f.derivar || f.mensaje.includes("?"), "repregunta sin pregunta")
+  // El producto y el pedido ya se conocen: preguntarlos no tiene sentido
+  .refine((f) => !/(cu[aá]l|qu[eé])\s+(fue\s+|es\s+|era\s+)?(el\s+)?(producto|pedido)/i.test(f.mensaje), "pregunta lo que ya se sabe")
+  .refine((f) => !/(^|[\s¿¡,])(podr[ií]as|puedes|tienes|quieres|notaste|tu|tus)(?=[\s?.,!]|$)/i.test(f.mensaje), "tutea al cliente");
 
 export type SurveyAnalysis = Omit<z.infer<typeof analysisSchema>, "temas"> & { temas: string[]; isFallback: boolean };
 
@@ -176,6 +179,7 @@ export function createAiService(provider: AIProvider) {
               ? `- El cliente ya escribió: "${input.transcript.filter((m) => m.author === "cliente").at(-1)!.text}". No preguntes "qué pasó". Haz una sola pregunta para saber más sobre ESE mismo asunto, sin cambiar de tema.`
               : `- Tu primer mensaje es una pregunta abierta sobre qué pasó con ${lowestAspect(input)}, nombrándolo así y sin sugerir problemas. Nunca digas "nota más baja".`,
             "- No repitas lo que el cliente ya dijo.",
+            `- Ya sabes que el producto es ${input.productName} y cuál es el pedido: NUNCA preguntes cuál producto o cuál pedido.`,
             "- No diagnostiques, no recomiendes dosis ni tratamientos, no prometas cambios ni descuentos.",
             "- derivar es true SOLO si el cliente ya dijo que hay animales enfermos o muertos, o producto vencido o contaminado. No preguntes por eso si no lo mencionó.",
             "- Si pregunta otra cosa, di que el equipo lo contactará.",
