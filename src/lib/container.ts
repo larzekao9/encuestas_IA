@@ -9,6 +9,7 @@ import { createUserModel } from "@/models/user.model";
 import { createWebhookModel } from "@/models/webhook.model";
 import { createAiService } from "@/services/ai.service";
 import { createOrderService } from "@/services/order.service";
+import { createSurveyFormService } from "@/services/survey-form.service";
 import { createSurveyService } from "@/services/survey.service";
 import { loadConfig } from "./config";
 import { getDb } from "./db";
@@ -18,10 +19,12 @@ export function getContainer() {
   const config = loadConfig();
   const db = getDb();
   const orderModel = createOrderModel(db);
+  const surveyModel = createSurveyModel(db);
+  const ai = createAiService(createAIProvider(config));
   const surveys = createSurveyService({
-    surveys: createSurveyModel(db),
+    surveys: surveyModel,
     orders: orderModel,
-    ai: createAiService(createAIProvider(config)),
+    ai,
     whatsapp: createWhatsAppProvider(config),
     expiryHours: config.SURVEY_EXPIRY_HOURS,
   });
@@ -32,6 +35,7 @@ export function getContainer() {
     webhookEvents: createWebhookModel(db),
     analytics: createAnalyticsModel(db),
     surveys,
+    surveyForm: createSurveyFormService({ surveys: surveyModel, ai }),
     orders: createOrderService(orderModel, surveys),
   };
 }

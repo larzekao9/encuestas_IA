@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { readAnswers, readForm } from "@/services/survey-form";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import { Conversation } from "./conversation";
 import { SENTIMENT, SEVERITY, SURVEY_STATUS } from "./labels";
@@ -49,6 +50,7 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
 }) {
   const hidden = <input type="hidden" name="surveyId" value={survey.id} />;
   const { analysis } = survey;
+  const form = readForm(survey.form);
   return (
     <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
       <section className="space-y-3">
@@ -58,9 +60,21 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
           {!readOnly && survey.status === "SENT" && (
             <ActionForm action={submitSurvey} className="card space-y-3">
               {hidden}
-              <Scale name="deliveryScore" legend="¿Cómo fue la entrega? (1 a 5)" from={1} to={5} />
+              <Scale name="deliveryScore" legend={`${form.delivery.text} (1 a 5)`} from={1} to={5} />
               <Scale name="productScore" legend={`${survey.productQuestion} (1 a 5)`} from={1} to={5} />
-              <Scale name="recommendScore" legend="¿Qué tanto nos recomendaría? (0 a 10)" from={0} to={10} />
+              <Scale name="recommendScore" legend={form.recommend.text} from={0} to={10} />
+              {form.criteria.map((c) => (
+                <fieldset key={c.id}>
+                  <legend className="text-sm font-medium">{c.text}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {c.options.map((option, i) => (
+                      <label key={option} className="flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-sm">
+                        <input type="radio" name={c.id} value={i + 1} required /> {option}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
               <label className="block text-sm">Comentario (opcional)<textarea name="comment" rows={2} className="input" /></label>
               <Submit>Enviar respuestas</Submit>
             </ActionForm>
@@ -82,6 +96,9 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
         <h2 className="font-semibold">Vista del encargado</h2>
         <p>Pedido {survey.order.code} · {survey.product.name}</p>
         <p>Estado: {SURVEY_STATUS[survey.status]}</p>
+        {readAnswers(survey.extraAnswers).map((a) => (
+          <p key={a.id} className={a.bad ? "text-red-700" : undefined}>{a.question} <strong>{a.label}</strong></p>
+        ))}
         {analysis && (
           <>
             <p>Sentimiento: {SENTIMENT[analysis.sentiment]}</p>

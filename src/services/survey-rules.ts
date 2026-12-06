@@ -21,8 +21,8 @@ export interface Scores {
   recommendScore: number;
 }
 
-export const hasLowScore = (s: Scores) =>
-  s.deliveryScore <= 3 || s.productScore <= 3 || s.recommendScore <= 3;
+export const hasLowScore = (s: Scores, limit = 3) =>
+  s.deliveryScore <= limit || s.productScore <= limit || s.recommendScore <= 3;
 
 export const GRAVE_TOPICS: readonly string[] = [
   "animales enfermos o muertos",

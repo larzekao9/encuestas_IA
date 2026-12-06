@@ -18,7 +18,10 @@ export async function submitFormController(data: FormData, surveys: SurveyServic
   const parsed = answer.safeParse(Object.fromEntries(data));
   if (!parsed.success) throw new ValidationError(parsed.error.issues.map((i) => i.message).join(". "));
   const { surveyId, ...values } = parsed.data;
-  await surveys.submitForm(surveyId, values);
+  const extra = Object.fromEntries(
+    [...data].filter(([name]) => name.startsWith("c_")).map(([name, value]) => [name, Number(value)]),
+  );
+  await surveys.submitForm(surveyId, values, extra);
 }
 
 const reply = z.object({ surveyId: z.string().min(1), text: z.string().trim().min(1, "Escriba un mensaje").max(1000) });

@@ -5,11 +5,9 @@ import { logger } from "@/lib/logger";
 import type { OrderModel } from "@/models/order.model";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import type { AiService, SurveyAnalysis } from "./ai.service";
-import { choicesFor, COMMENT_QUESTION, DELIVERY_QUESTION, isNoComment, nextField, parseScore, RECOMMEND_QUESTION } from "./chat-survey";
+import { choicesFor, isNoComment, nextStep, numbered, parseAnswer, type ScoreField } from "./chat-survey";
+import { answerFor, DEFAULT_FORM, fillPlaceholders, readAnswers, readForm } from "./survey-form";
 import { detectGrave, hasLowScore, MAX_FOLLOW_UPS, type Scores } from "./survey-rules";
-
-export const THANKS = "¡Gracias por su respuesta! Nos ayuda a mejorar.";
-export const HANDOFF = "Gracias por avisarnos. Una persona de nuestro equipo se comunicará con usted.";
 
 export type DispatchResult = "sent" | "already_sent" | "no_consent" | "failed";
 
@@ -35,6 +33,9 @@ const scoresOf = (survey: SurveyDetail): Scores => ({
   productScore: survey.productScore!,
   recommendScore: survey.recommendScore!,
 });
+
+const stepOf = (survey: SurveyDetail) =>
+  nextStep(readForm(survey.form), survey, readAnswers(survey.extraAnswers), survey.productQuestion!);
 
 export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours, now = () => new Date() }: Deps) {
   async function load(id: string) {
@@ -65,12 +66,13 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
   async function send(surveyId: string): Promise<DispatchResult> {
     const survey = await load(surveyId);
     const { customer, code } = survey.order;
-    const greeting = `Hola ${customer.name}. Su pedido ${code} (${survey.product.name}) fue entregado. ¿Nos ayuda con una encuesta de 1 minuto?`;
-    const body = whatsapp.collectsByChat ? `${greeting}\n\n${DELIVERY_QUESTION}` : greeting;
+    const form = readForm(survey.form);
+    const greeting = fillPlaceholders(form.greeting, { cliente: customer.name, pedido: code, producto: survey.product.name });
+    const body = whatsapp.collectsByChat ? `${greeting}\n\n${form.delivery.text}` : greeting;
     try {
       const sent = await whatsapp.sendInvitation(customer.phone, body, surveyId);
       if (whatsapp.collectsByChat) {
-        await whatsapp.sendChoices(customer.phone, body, choicesFor(surveyId, "deliveryScore"));
+        await whatsapp.sendChoices(customer.phone, body, choicesFor(surveyId, "deliveryScore", numbered(form.delivery.options)));
       }
       const sentAt = now();
       await surveys.update(surveyId, {
@@ -92,15 +94,10 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
   // Envía la pregunta que falta; con invalid avisa que no se entendió la respuesta
   async function askNext(surveyId: string, invalid: boolean) {
     const survey = await load(surveyId);
-    const field = nextField(survey);
-    const question =
-      field === "deliveryScore" ? DELIVERY_QUESTION
-      : field === "productScore" ? survey.productQuestion!
-      : field === "recommendScore" ? RECOMMEND_QUESTION
-      : COMMENT_QUESTION;
+    const { field, question, titles } = stepOf(survey);
     const body = invalid ? `No entendí su respuesta. ${question}` : question;
-    if (field === "deliveryScore" || field === "productScore") {
-      await whatsapp.sendChoices(survey.order.customer.phone, body, choicesFor(surveyId, field));
+    if (titles) {
+      await whatsapp.sendChoices(survey.order.customer.phone, body, choicesFor(surveyId, field, titles));
       await surveys.addMessage({ surveyId, direction: "OUTBOUND", author: "BOT", body, createdAt: now() });
     } else {
       await say(survey, "BOT", body);
@@ -112,6 +109,8 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       ...scoresOf(survey),
       productName: survey.product.name,
       customerText: customerText(survey),
+      extra: readAnswers(survey.extraAnswers),
+      lowScore: readForm(survey.form).lowScore,
     };
     const analysis = await ai.analyze(input);
     await surveys.saveAnalysis(survey.id, {
@@ -139,9 +138,9 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       const reason = handoffReason || alertReason(analysis);
       await surveys.openAlert(surveyId, reason, now());
       await whatsapp.handoff(survey.kapsoExecutionId, reason);
-      await say(survey, "BOT", HANDOFF);
+      await say(survey, "BOT", readForm(survey.form).handoff);
     } else {
-      await say(survey, "BOT", THANKS);
+      await say(survey, "BOT", readForm(survey.form).thanks);
     }
     await surveys.update(surveyId, { status: "COMPLETED", completedAt: now() });
   }
@@ -153,6 +152,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       orderCode: survey.order.code,
       productName: survey.product.name,
       asked: survey.followUpCount,
+      badCriterion: readAnswers(survey.extraAnswers).find((a) => a.bad)?.question,
       transcript: [
         ...(survey.comment ? [{ author: "cliente" as const, text: survey.comment }] : []),
         ...survey.messages
@@ -176,20 +176,43 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
 
       const primary = order.items.find((i) => i.isPrimary) ?? order.items[0];
       if (!primary) throw new ValidationError("El pedido no tiene productos");
+      const stored = await surveys.findForm();
+      const form = stored ? readForm(stored.content) : DEFAULT_FORM;
       const survey = await surveys.create({
         orderId,
         productId: primary.productId,
-        productQuestion: await productQuestion(primary.product),
+        form,
+        // Si el administrador escribió la pregunta, se usa la suya; si no, la IA
+        productQuestion: form.product.text
+          ? fillPlaceholders(form.product.text, { cliente: order.customer.name, pedido: order.code, producto: primary.product.name })
+          : await productQuestion(primary.product),
         isDemo: order.isDemo,
         createdAt: now(),
       });
       return survey ? send(survey.id) : "already_sent";
     },
 
-    async submitForm(surveyId: string, answer: Scores & { comment?: string }) {
+    // extra: respuesta (posición desde 1) de cada criterio propio; en el chat ya están guardadas
+    async submitForm(surveyId: string, answer: Scores & { comment?: string }, extra?: Record<string, number>) {
       await surveys.expire(now());
+      const before = await load(surveyId);
+      const form = readForm(before.form);
+      const answers = extra
+        ? form.criteria.map((c) => {
+            const value = extra[c.id];
+            if (!Number.isInteger(value) || value < 1 || value > c.options.length) {
+              throw new ValidationError(`Falta responder: ${c.text}`);
+            }
+            return answerFor(c, value);
+          })
+        : readAnswers(before.extraAnswers);
+      const { deliveryScore, productScore, recommendScore, comment } = answer;
       const claimed = await surveys.transition(surveyId, "SENT", {
-        ...answer,
+        deliveryScore,
+        productScore,
+        recommendScore,
+        comment,
+        extraAnswers: answers.map((a) => ({ ...a })),
         status: "ANSWERED",
         respondedAt: now(),
       });
@@ -202,6 +225,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
         createdAt: now(),
         body: [
           `Entrega: ${answer.deliveryScore}/5 · Producto: ${answer.productScore}/5 · Recomendación: ${answer.recommendScore}/10`,
+          ...answers.map((a) => `${a.question} ${a.label}`),
           answer.comment,
         ].filter(Boolean).join("\n"),
       });
@@ -210,7 +234,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       const analysis = await analyze(await load(surveyId));
       if (analysis.gravedad === "alta") return close(surveyId, alertReason(analysis));
 
-      const needsFollowUp = hasLowScore(answer) || (!!answer.comment && analysis.requiereSeguimiento);
+      const needsFollowUp = hasLowScore(answer, form.lowScore) || answers.some((a) => a.bad) || (!!answer.comment && analysis.requiereSeguimiento);
       if (!needsFollowUp) return close(surveyId);
 
       const next = await ask(surveyId);
@@ -276,18 +300,26 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       const grave = detectGrave(message.text);
       if (grave.length) await surveys.openAlert(survey.id, grave.join(", "), now());
 
-      const field = nextField(survey);
-      if (field === "comment") {
+      const step = stepOf(survey);
+      if (step.field === "comment") {
         return service.submitForm(survey.id, {
-          deliveryScore: survey.deliveryScore!,
-          productScore: survey.productScore!,
-          recommendScore: survey.recommendScore!,
+          ...scoresOf(survey),
           comment: isNoComment(message.text) ? undefined : message.text.slice(0, 1000),
         });
       }
 
-      const value = parseScore(field, message.text, message.choiceId);
-      if (value !== null && !(await surveys.fillScore(survey.id, field, value))) return;
+      const value = parseAnswer(step, message.text, message.choiceId);
+      if (value !== null) {
+        const criterion = readForm(survey.form).criteria.find((c) => c.id === step.field);
+        const saved = criterion
+          ? await surveys.saveAnswers(
+              survey.id,
+              survey.updatedAt,
+              [...readAnswers(survey.extraAnswers), answerFor(criterion, value)].map((a) => ({ ...a })),
+            )
+          : await surveys.fillScore(survey.id, step.field as ScoreField, value);
+        if (!saved) return;
+      }
       await askNext(survey.id, value === null);
     },
 

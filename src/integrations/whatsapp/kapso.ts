@@ -43,7 +43,7 @@ export class KapsoProvider implements WhatsAppProvider {
       interactive: {
         type: "list",
         body: { text },
-        action: { button: "Elegir nota", sections: [{ title: "Notas", rows: choices }] },
+        action: { button: "Elegir respuesta", sections: [{ title: "Opciones", rows: choices }] },
       },
     });
   }

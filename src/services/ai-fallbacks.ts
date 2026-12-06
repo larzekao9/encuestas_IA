@@ -9,7 +9,7 @@ export const templateQuestion = ({ productName }: QuestionInput) => ({
 export function heuristicAnalysis(input: AnalysisInput) {
   const topics = detectTopics(input.customerText);
   const grave = detectGrave(input.customerText).length > 0;
-  const low = hasLowScore(input);
+  const low = hasLowScore(input, input.lowScore) || !!input.extra?.some((a) => a.bad);
   const negative = grave || low || topics.length > 0;
   const good = input.productScore >= 4 && input.deliveryScore >= 4;
   return {
@@ -34,3 +34,8 @@ export function templateFollowUp({ asked, productName }: FollowUpInput) {
       : "Gracias. ¿Hay algún otro detalle que debamos saber?";
   return { mensaje: done ? "Gracias por contarnos." : message, completado: done, derivar: false };
 }
+
+export const templateCriterion = ({ topic }: { topic: string }) => ({
+  pregunta: `¿Cómo calificaría ${topic.toLowerCase()}?`.slice(0, 200),
+  opciones: ["Mal", "Regular", "Bien"],
+});

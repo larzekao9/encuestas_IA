@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const LINKS = [
   ["/pedidos", "Pedidos"],
+  ["/encuesta", "Encuesta"],
   ["/simulador", "Conversaciones"],
   ["/dashboard", "Dashboard"],
   ["/alertas", "Alertas"],

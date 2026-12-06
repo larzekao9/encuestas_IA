@@ -10,6 +10,9 @@ export interface QuestionInput {
 export interface AnalysisInput extends Scores {
   productName: string;
   customerText: string;
+  // Criterios propios definidos por el administrador
+  extra?: { question: string; label: string; bad: boolean }[];
+  lowScore?: number;
 }
 
 export interface FollowUpInput extends Scores {
@@ -17,12 +20,15 @@ export interface FollowUpInput extends Scores {
   productName: string;
   transcript: { author: "cliente" | "asistente"; text: string }[];
   asked: number;
+  // Primer criterio propio mal calificado
+  badCriterion?: string;
 }
 
 export type AiTask = { system: string; prompt: string; schema: z.ZodType } & (
   | { kind: "question"; input: QuestionInput }
   | { kind: "analysis"; input: AnalysisInput }
   | { kind: "followup"; input: FollowUpInput }
+  | { kind: "criterion"; input: { topic: string } }
 );
 
 export interface AIProvider {

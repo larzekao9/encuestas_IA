@@ -1,5 +1,6 @@
 // Todas las cifras se calculan aquí con código; la IA solo aporta temas y sentimiento
 import type { AnalyticsModel, Filters } from "@/models/analytics.model";
+import { readAnswers } from "./survey-form";
 
 type SurveyRow = Awaited<ReturnType<AnalyticsModel["surveys"]>>[number];
 type DeliveryRow = Awaited<ReturnType<AnalyticsModel["deliveries"]>>[number];
@@ -28,6 +29,17 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
     }
   }
 
+  // Criterios propios: cuántas veces se eligió cada respuesta
+  const criteria = new Map<string, { question: string; total: number; bad: number; labels: Map<string, number> }>();
+  for (const a of answered.flatMap((s) => readAnswers(s.extraAnswers))) {
+    const item = criteria.get(a.id) ?? { question: a.question, total: 0, bad: 0, labels: new Map<string, number>() };
+    item.question = a.question;
+    item.total++;
+    if (a.bad) item.bad++;
+    item.labels.set(a.label, (item.labels.get(a.label) ?? 0) + 1);
+    criteria.set(a.id, item);
+  }
+
   const drivers = new Map<string, DeliveryRow[]>();
   for (const order of deliveries) {
     const name = order.deliveryPerson?.name ?? "Sin asignar";
@@ -44,6 +56,13 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
       .map(([name, values]) => ({ name, value: average(values)!, count: values.length }))
       .sort((a, b) => b.value - a.value || b.count - a.count),
     topics: [...topics].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+    criteria: [...criteria].map(([id, c]) => ({
+      id,
+      question: c.question,
+      total: c.total,
+      badPercent: percent(c.bad, c.total)!,
+      answers: [...c.labels].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+    })),
     drivers: [...drivers]
       .map(([name, orders]) => ({
         name,

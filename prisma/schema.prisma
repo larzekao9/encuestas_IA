@@ -139,6 +139,9 @@ model Survey {
   productScore     Int?
   recommendScore   Int?
   comment          String?
+  // Copia de la encuesta tal como se envió: editarla no afecta a las ya enviadas
+  form             Json?
+  extraAnswers     Json?
   followUpCount    Int          @default(0)
   kapsoExecutionId String?      @unique
   trackingId       String?
@@ -238,4 +241,11 @@ model WeeklyReport {
   stats     Json
   summary   String
   createdAt DateTime @default(now())
+}
+
+// Encuesta editable desde el panel (una sola fila)
+model SurveyTemplate {
+  id        Int      @id @default(1)
+  content   Json
+  updatedAt DateTime @updatedAt
 }

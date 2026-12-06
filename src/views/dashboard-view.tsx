@@ -68,6 +68,18 @@ export function DashboardView({ data, options, values }: Props) {
         </section>
       </div>
 
+      {data.criteria.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {data.criteria.map((c) => (
+            <section key={c.id} className="card">
+              <h2 className="font-semibold">{c.question}</h2>
+              <p className="mb-2 text-xs text-stone-500">{c.total} respuestas · {c.badPercent} % malas</p>
+              <HorizontalBars data={c.answers} unit="respuestas" />
+            </section>
+          ))}
+        </div>
+      )}
+
       <section className="card">
         <h2 className="mb-2 font-semibold">Entregas por repartidor</h2>
         <table className="table">

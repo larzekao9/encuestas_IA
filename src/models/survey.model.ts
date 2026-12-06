@@ -63,6 +63,19 @@ export function createSurveyModel(db: Db) {
     update: (id: string, data: Prisma.SurveyUncheckedUpdateInput) =>
       db.survey.update({ where: { id }, data }),
 
+    // false si otra respuesta se guardó entre medio
+    async saveAnswers(id: string, seenAt: Date, extraAnswers: Prisma.InputJsonValue) {
+      const { count } = await db.survey.updateMany({
+        where: { id, status: "SENT", updatedAt: seenAt },
+        data: { extraAnswers },
+      });
+      return count === 1;
+    },
+
+    findForm: () => db.surveyTemplate.findUnique({ where: { id: 1 } }),
+    saveForm: (content: Prisma.InputJsonValue) =>
+      db.surveyTemplate.upsert({ where: { id: 1 }, create: { id: 1, content }, update: { content } }),
+
     // false si el mensaje externo ya estaba guardado
     async addMessage(data: Prisma.MessageUncheckedCreateInput) {
       try {
