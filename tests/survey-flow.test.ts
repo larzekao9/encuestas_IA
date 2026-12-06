@@ -82,6 +82,7 @@ describe("respuestas", () => {
     const { id } = await deliveredSurvey();
     await surveys.submitForm(id, bad);
     expect((await surveys.get(id)).status).toBe("FOLLOW_UP");
+    expect((await surveys.get(id)).messages.at(-1)?.body).toContain("¿Qué pasó con la entrega");
     await surveys.receiveMessage(id, "Llegó tarde", "a");
     await surveys.receiveMessage(id, "Llegó tarde", "a"); // repetido
     await surveys.receiveMessage(id, "Casi un día", "b");
@@ -129,6 +130,21 @@ describe("IA con fallos", () => {
       const next = await createAiService(bad_ai).followUp({ ...bad, orderCode: "P", productName: "X", transcript: [], asked: 0 });
       expect(next.mensaje).toContain("¿Podría contarnos");
     }
+  });
+
+  it("no deja que el modelo invente un tema grave ni lo repita", async () => {
+    const inventor: AIProvider = {
+      name: "inventor",
+      model: null,
+      completeJson: async () => ({
+        resumen: "Alergia.", citaCliente: "", temas: ["producto contaminado", "producto contaminado"],
+        sentimiento: "negativo", gravedad: "alta", requiereSeguimiento: true,
+      }),
+    };
+    const analysis = await createAiService(inventor).analyze({
+      ...bad, productName: "X", customerText: "Le dan alergia a mi mascota. Si, estreñimiento",
+    });
+    expect(analysis.temas).toEqual(["animales enfermos o muertos"]);
   });
 
   it("detecta casos graves y respeta la negación", () => {

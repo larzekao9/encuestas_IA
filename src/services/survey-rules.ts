@@ -34,7 +34,7 @@ const normalize = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 const GRAVE: [RegExp, Topic][] = [
-  [/\b(muri\w*|muert\w*|se (me )?mueren|mortandad|enferm\w*|diarrea|vomit\w*|intoxic\w*|envenen\w*)/, "animales enfermos o muertos"],
+  [/\b(muri\w*|muert\w*|se (me )?mueren|mortandad|enferm\w*|diarrea|vomit\w*|alergi\w*|estreni\w*|estrenid\w*|ronchas?|intoxic\w*|envenen\w*)/, "animales enfermos o muertos"],
   [/\b(vencid\w*|caducad\w*)/, "producto vencido"],
   [/\b(contaminad\w*|moho\w*|hongos?|gusanos?|gorgojos?|podrid\w*|pudri\w*|pudre\w*|ranci[oa]\w*)/, "producto contaminado"],
 ];

@@ -177,6 +177,15 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
 
   async function ask(surveyId: string) {
     const survey = await load(surveyId);
+    // La entrega fue lo peor y el comentario no la explica: se pregunta por ella primero
+    if (
+      survey.followUpCount === 0 &&
+      survey.deliveryScore! <= readForm(survey.form).lowScore &&
+      survey.deliveryScore! <= worstProduct(survey).score &&
+      !detectTopics(survey.comment ?? "").some((t) => ["demora en la entrega", "empaque dañado", "cantidad incorrecta"].includes(t))
+    ) {
+      return { mensaje: `¿Qué pasó con la entrega de su pedido ${survey.order.code}?`, completado: false, derivar: false };
+    }
     if (survey.followUpCount === 0 && unclearProduct(survey)) {
       const names = productScores(survey).map((p) => p.name);
       return { mensaje: `¿Sobre cuál producto es su comentario: ${names.slice(0, -1).join(", ")} o ${names.at(-1)}?`, completado: false, derivar: false };

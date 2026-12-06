@@ -183,6 +183,7 @@ export function createAiService(provider: AIProvider) {
       );
 
       const grave = detectGrave(input.customerText);
+      const topics = [...new Set<string>([...data.temas.filter((t) => !GRAVE_TOPICS.includes(t)), ...grave])];
       return {
         ...data,
         // La cita debe ser literal; si no, se usa el texto original
@@ -190,10 +191,8 @@ export function createAiService(provider: AIProvider) {
           data.citaCliente && input.customerText.includes(data.citaCliente)
             ? data.citaCliente
             : input.customerText.slice(0, 300),
-        // Si las palabras del cliente señalan el caso grave, mandan sobre lo que agregue el modelo
-        temas: grave.length
-          ? [...new Set<string>([...data.temas.filter((t) => !GRAVE_TOPICS.includes(t)), ...grave])]
-          : data.temas,
+        // Los temas graves salen solo de las palabras del cliente: el modelo no puede inventarlos
+        temas: topics.length || data.gravedad !== "alta" ? topics : ["otro"],
         gravedad: grave.length ? "alta" : data.gravedad,
         requiereSeguimiento: grave.length > 0 || data.requiereSeguimiento,
         isFallback,
