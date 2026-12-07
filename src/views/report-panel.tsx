@@ -15,7 +15,13 @@ function List({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-export function ReportPanel({ values, generate }: { values: Record<string, string | undefined>; generate: GenerateReport }) {
+export interface HistoryItem {
+  id: string;
+  label: string;
+  report: Report;
+}
+
+export function ReportPanel({ values, generate, history }: { values: Record<string, string | undefined>; generate: GenerateReport; history: HistoryItem[] }) {
   const [result, setResult] = useState<{ error?: string; report?: Report }>({});
   const [busy, start] = useTransition();
   const { report, error } = result;
@@ -30,6 +36,21 @@ export function ReportPanel({ values, generate }: { values: Record<string, strin
         <span className="text-stone-500">Usa los filtros de arriba.</span>
       </div>
       {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
+      {history.length > 0 && (
+        <details className="mt-2 print:hidden">
+          <summary className="cursor-pointer text-stone-600">Reportes anteriores ({history.length})</summary>
+          <ul className="mt-1 space-y-1">
+            {history.map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => setResult({ report: item.report })} className="text-left underline">
+                  {new Date(item.report.generatedAt).toLocaleString("es-BO")} · {item.label}
+                  {item.report.isFallback ? " · solo datos" : ""}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {report && (
         <div className="mt-3">
           <p className="text-xs text-stone-500">

@@ -6,7 +6,7 @@ import { DashboardView } from "@/views/dashboard-view";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireUser();
-  const { surveys, analytics } = getContainer();
+  const { surveys, analytics, reports } = getContainer();
   await surveys.expireStale();
-  return <DashboardView {...await dashboardController(await searchParams, analytics)} generateReport={generateReport} />;
+  return <DashboardView {...await dashboardController(await searchParams, analytics)} history={await reports.history()} generateReport={generateReport} />;
 }

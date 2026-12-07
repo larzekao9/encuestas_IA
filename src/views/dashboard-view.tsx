@@ -1,4 +1,5 @@
 import type { Dashboard } from "@/services/dashboard.service";
+import type { SavedReportItem } from "@/services/report.service";
 import { HorizontalBars } from "./bar-chart";
 import { ReportPanel, type GenerateReport } from "./report-panel";
 
@@ -6,12 +7,24 @@ interface Props {
   data: Dashboard;
   options: { categories: { id: string; name: string }[]; products: { id: string; name: string }[] };
   values: { desde?: string; hasta?: string; categoria?: string; producto?: string };
+  history: SavedReportItem[];
   generateReport: GenerateReport;
+}
+
+// "01/12 a 31/12 · Categoría · Producto" con los filtros que tenía el reporte
+function describe(filters: Props["values"], options: Props["options"]) {
+  const date = (iso?: string) => iso?.split("-").reverse().join("/");
+  const period = filters.desde || filters.hasta ? `${date(filters.desde) ?? "…"} a ${date(filters.hasta) ?? "…"}` : "Todo el período";
+  return [
+    period,
+    options.categories.find((c) => c.id === filters.categoria)?.name,
+    options.products.find((p) => p.id === filters.producto)?.name,
+  ].filter(Boolean).join(" · ");
 }
 
 const show = (value: number | null, suffix = "") => (value === null ? "—" : `${value}${suffix}`);
 
-export function DashboardView({ data, options, values, generateReport }: Props) {
+export function DashboardView({ data, options, values, history, generateReport }: Props) {
   const tiles = [
     ["Encuestas enviadas", String(data.sent), ""],
     ["Tasa de respuesta", show(data.responseRate, " %"), `${data.answered} respondidas`],
@@ -50,7 +63,12 @@ export function DashboardView({ data, options, values, generateReport }: Props) 
         ))}
       </div>
 
-      <ReportPanel key={JSON.stringify(values)} values={values} generate={generateReport} />
+      <ReportPanel
+        key={JSON.stringify(values)}
+        values={values}
+        generate={generateReport}
+        history={history.map((h) => ({ ...h, label: describe(h.filters, options) }))}
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">

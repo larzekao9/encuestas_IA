@@ -3,6 +3,7 @@ import { createAIProvider } from "@/integrations/ai";
 import { createWhatsAppProvider } from "@/integrations/whatsapp";
 import { createAlertModel } from "@/models/alert.model";
 import { createAnalyticsModel } from "@/models/analytics.model";
+import { createReportModel } from "@/models/report.model";
 import { createOrderModel } from "@/models/order.model";
 import { createSurveyModel } from "@/models/survey.model";
 import { createUserModel } from "@/models/user.model";
@@ -36,7 +37,7 @@ export function getContainer() {
     alerts: createAlertModel(db),
     webhookEvents: createWebhookModel(db),
     analytics,
-    reports: createReportService({ analytics, ai }),
+    reports: createReportService({ analytics, ai, saved: createReportModel(db) }),
     surveys,
     surveyForm: createSurveyFormService({ surveys: surveyModel, ai }),
     orders: createOrderService(orderModel, surveys),

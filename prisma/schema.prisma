@@ -251,3 +251,14 @@ model SurveyTemplate {
   content   Json
   updatedAt DateTime @updatedAt
 }
+
+// Reportes con IA ya generados (con los filtros que se usaron)
+model SavedReport {
+  id         String   @id @default(cuid())
+  filters    Json
+  content    Json
+  isFallback Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}

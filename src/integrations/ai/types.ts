@@ -28,10 +28,26 @@ export interface FollowUpInput extends Scores {
   serious?: boolean;
 }
 
+// Lo más importante del período, calculado por el código (para el texto de respaldo)
+export interface ReportFacts {
+  sent: number;
+  answered: number;
+  responseRate: number | null;
+  satisfaction: number | null;
+  nps: number | null;
+  serious: number;
+  best?: { name: string; value: number };
+  worst?: { name: string; value: number };
+  topTopic?: { name: string; value: number };
+  // Frase con el cambio frente al período anterior, si hay con qué comparar
+  change?: string;
+}
+
 // Cifras ya calculadas por el código y frases de clientes, sin nombres ni teléfonos
 export interface ReportInput {
   figures: string[];
   comments: string[];
+  facts?: ReportFacts;
 }
 
 export type AiTask = { system: string; prompt: string; schema: z.ZodType } & (
