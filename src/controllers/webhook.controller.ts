@@ -14,7 +14,16 @@ const item = z.object({
     type: z.string(),
     from: z.string().optional(),
     text: z.object({ body: z.string() }).optional(),
-    interactive: z.object({ list_reply: reply.optional(), button_reply: reply.optional() }).optional(),
+    interactive: z
+      .object({
+        list_reply: reply.optional(),
+        button_reply: reply.optional(),
+        // Respuesta de un formulario (Flow)
+        nfm_reply: z.object({ response_json: z.string().optional() }).optional(),
+      })
+      .optional(),
+    // Kapso entrega las respuestas del formulario ya interpretadas
+    kapso: z.object({ flow_response: z.record(z.string(), z.unknown()).optional() }).optional(),
   }),
   conversation: z.object({ phone_number: z.string().optional() }).optional(),
 });
@@ -26,6 +35,21 @@ export function verifySignature(raw: string, signature: string | null, secret: s
   const expected = Buffer.from(createHmac("sha256", secret).update(raw).digest("hex"));
   const actual = Buffer.from(signature);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+type Message = z.infer<typeof item>["message"];
+
+// Las respuestas del formulario, o null si el mensaje no es de un formulario
+function flowAnswers(message: Message): Record<string, unknown> | null {
+  if (message.kapso?.flow_response) return message.kapso.flow_response;
+  const raw = message.interactive?.nfm_reply?.response_json;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 interface Deps {
@@ -64,6 +88,14 @@ export async function kapsoWebhookController(
     try {
       for (const { message, conversation, phone_number_id } of items) {
         if (phone_number_id && phone_number_id !== phoneNumberId) continue;
+        const flow = flowAnswers(message);
+        const flowPhone = (message.from ?? conversation?.phone_number)?.replace(/\D/g, "");
+        if (flow) {
+          if (flowPhone && typeof flow.flow_token === "string") {
+            await surveys.handleFlowResponse({ phone: `+${flowPhone}`, token: flow.flow_token, answers: flow });
+          }
+          continue;
+        }
         const choice = message.interactive?.list_reply ?? message.interactive?.button_reply;
         const text = message.text?.body ?? choice?.title;
         const phone = (message.from ?? conversation?.phone_number)?.replace(/\D/g, "");

@@ -1,5 +1,5 @@
 import { AppError } from "@/lib/errors";
-import type { Choice, WhatsAppProvider } from "./types";
+import type { Choice, FlowMessage, WhatsAppProvider } from "./types";
 
 // Envío directo por la API de WhatsApp de Kapso (sin workflow ni plantilla).
 // Solo funciona dentro de las 24 horas desde el último mensaje del cliente.
@@ -10,7 +10,13 @@ export class KapsoProvider implements WhatsAppProvider {
   constructor(
     private readonly apiKey: string,
     private readonly phoneNumberId: string,
+    // Id del Flow en Meta; "draft" permite probar sin publicarlo
+    private readonly flow?: { id: string; mode: "draft" | "published" },
   ) {}
+
+  get supportsFlow() {
+    return !!this.flow;
+  }
 
   private async post(phone: string, content: Record<string, unknown>) {
     const response = await fetch(
@@ -44,6 +50,29 @@ export class KapsoProvider implements WhatsAppProvider {
         type: "list",
         body: { text },
         action: { button: "Elegir respuesta", sections: [{ title: "Opciones", rows: choices }] },
+      },
+    });
+  }
+
+  sendFlow(phone: string, { body, cta, token, screen, data }: FlowMessage) {
+    if (!this.flow) throw new AppError("Falta KAPSO_FLOW_ID");
+    return this.post(phone, {
+      type: "interactive",
+      interactive: {
+        type: "flow",
+        body: { text: body },
+        action: {
+          name: "flow",
+          parameters: {
+            flow_message_version: "3",
+            flow_id: this.flow.id,
+            flow_cta: cta.slice(0, 30),
+            flow_token: token,
+            mode: this.flow.mode,
+            flow_action: "navigate",
+            flow_action_payload: { screen, data },
+          },
+        },
       },
     });
   }

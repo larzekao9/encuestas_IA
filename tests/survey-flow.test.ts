@@ -130,7 +130,7 @@ describe("IA con fallos", () => {
   });
 
   it("descarta repreguntas absurdas o que tutean", async () => {
-    for (const mensaje of ["¿Cuál fue el producto que se pudrió?", "¿Podrías contarme qué pasó?"]) {
+    for (const mensaje of ["¿Cuál fue el producto que se pudrió?", "¿Podrías contarme qué pasó?", "¿En qué lugar se presentó la demora?"]) {
       const bad_ai: AIProvider = { name: "roto", model: null, completeJson: async () => ({ mensaje, completado: false, derivar: false }) };
       const next = await createAiService(bad_ai).followUp({ ...bad, orderCode: "P", productName: "X", transcript: [], asked: 0 });
       expect(next.mensaje).toContain("¿Podría contarnos");
@@ -179,6 +179,33 @@ describe("costo de la IA", () => {
     const survey = await deliveredSurvey();
     await service.submitForm(survey.id, { ...good, comment: "Todo bien" });
     expect(analyses).toBe(1);
+    expect((await db.survey.findUniqueOrThrow({ where: { id: survey.id } })).status).toBe("COMPLETED");
+  });
+});
+
+describe("repreguntas de un pedido con varios productos", () => {
+  it("después de la entrega pregunta por el producto que también salió mal", async () => {
+    const [first, second] = await db.product.findMany({ take: 2, orderBy: { name: "asc" } });
+    const driver = await db.deliveryPerson.findFirstOrThrow();
+    const order = await orders.create({
+      newCustomer: { name: "Varios", phone: `+59100009${phone++}`, whatsappOptIn: true },
+      deliveryPersonId: driver.id,
+      items: [{ productId: first!.id, quantity: 1 }, { productId: second!.id, quantity: 1 }],
+    });
+    await orders.markDelivered(order.id);
+    const survey = await db.survey.findUniqueOrThrow({ where: { orderId: order.id } });
+
+    // Entrega 3, producto principal 5, segundo producto 3
+    await surveys.submitForm(survey.id, { deliveryScore: 3, productScore: 5, recommendScore: 8 }, { [`p_${second!.id}`]: 3 });
+    const lastQuestion = async () =>
+      (await db.message.findFirstOrThrow({ where: { surveyId: survey.id, author: "AI" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] })).body;
+    expect(await lastQuestion()).toContain("entrega");
+
+    await surveys.receiveMessage(survey.id, "Tardó mucho", "r1");
+    expect(await lastQuestion()).toContain(second!.name);
+    expect((await db.survey.findUniqueOrThrow({ where: { id: survey.id } })).followUpCount).toBe(2);
+
+    await surveys.receiveMessage(survey.id, "El alimento llegó en mal estado", "r2");
     expect((await db.survey.findUniqueOrThrow({ where: { id: survey.id } })).status).toBe("COMPLETED");
   });
 });

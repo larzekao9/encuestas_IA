@@ -1,0 +1,872 @@
+{
+  "version": "7.2",
+  "routing_model": {
+    "ENVIO": [
+      "CIERRE"
+    ],
+    "CIERRE": []
+  },
+  "screens": [
+    {
+      "id": "ENVIO",
+      "title": "Tu compra (1/2)",
+      "data": {
+        "delivery_q": {
+          "type": "string",
+          "__example__": "¿Cómo fue la entrega?"
+        },
+        "delivery_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "★ Muy mal"
+            },
+            {
+              "id": "2",
+              "title": "★★ Mal"
+            },
+            {
+              "id": "3",
+              "title": "★★★ Regular"
+            },
+            {
+              "id": "4",
+              "title": "★★★★ Bien"
+            },
+            {
+              "id": "5",
+              "title": "★★★★★ Excelente"
+            }
+          ]
+        },
+        "product_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "★ Muy mal"
+            },
+            {
+              "id": "2",
+              "title": "★★ Mal"
+            },
+            {
+              "id": "3",
+              "title": "★★★ Regular"
+            },
+            {
+              "id": "4",
+              "title": "★★★★ Bien"
+            },
+            {
+              "id": "5",
+              "title": "★★★★★ Excelente"
+            }
+          ]
+        },
+        "recommend_q": {
+          "type": "string",
+          "__example__": "Del 0 al 10, ¿qué tanto recomendaría la empresa?"
+        },
+        "recommend_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "10",
+              "title": "10 (lo recomendaría)"
+            },
+            {
+              "id": "9",
+              "title": "9"
+            },
+            {
+              "id": "8",
+              "title": "8"
+            },
+            {
+              "id": "7",
+              "title": "7"
+            },
+            {
+              "id": "6",
+              "title": "6"
+            },
+            {
+              "id": "5",
+              "title": "5"
+            },
+            {
+              "id": "4",
+              "title": "4"
+            },
+            {
+              "id": "3",
+              "title": "3"
+            },
+            {
+              "id": "2",
+              "title": "2"
+            },
+            {
+              "id": "1",
+              "title": "1"
+            },
+            {
+              "id": "0",
+              "title": "0 (no lo recomendaría)"
+            }
+          ]
+        },
+        "comment_q": {
+          "type": "string",
+          "__example__": "¿Quiere dejarnos un comentario?"
+        },
+        "p0_visible": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "p0_required": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "p0_q": {
+          "type": "string",
+          "__example__": "¿Cómo califica el producto?"
+        },
+        "p1_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "p1_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "p1_q": {
+          "type": "string",
+          "__example__": "¿Cómo califica el producto?"
+        },
+        "p2_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "p2_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "p2_q": {
+          "type": "string",
+          "__example__": "¿Cómo califica el producto?"
+        },
+        "p3_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "p3_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "p3_q": {
+          "type": "string",
+          "__example__": "¿Cómo califica el producto?"
+        },
+        "c0_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c0_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c0_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c0_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c1_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c1_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c1_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c1_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c2_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c2_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c2_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c2_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c3_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c3_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c3_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c3_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c4_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c4_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c4_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c4_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c5_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c5_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c5_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c5_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c6_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c6_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c6_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c6_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        },
+        "c7_visible": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c7_required": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "c7_q": {
+          "type": "string",
+          "__example__": "-"
+        },
+        "c7_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "0",
+              "title": "-"
+            }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Sobre tu producto y envío"
+          },
+          {
+            "type": "Form",
+            "name": "form_envio",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "${data.delivery_q}",
+                "font-weight": "bold"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "delivery",
+                "label": "Elija una opción",
+                "data-source": "${data.delivery_options}",
+                "required": true
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.p0_q}",
+                "font-weight": "bold",
+                "visible": "${data.p0_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "p0",
+                "label": "Elija una opción",
+                "data-source": "${data.product_options}",
+                "required": "${data.p0_required}",
+                "visible": "${data.p0_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.p1_q}",
+                "font-weight": "bold",
+                "visible": "${data.p1_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "p1",
+                "label": "Elija una opción",
+                "data-source": "${data.product_options}",
+                "required": "${data.p1_required}",
+                "visible": "${data.p1_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.p2_q}",
+                "font-weight": "bold",
+                "visible": "${data.p2_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "p2",
+                "label": "Elija una opción",
+                "data-source": "${data.product_options}",
+                "required": "${data.p2_required}",
+                "visible": "${data.p2_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.p3_q}",
+                "font-weight": "bold",
+                "visible": "${data.p3_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "p3",
+                "label": "Elija una opción",
+                "data-source": "${data.product_options}",
+                "required": "${data.p3_required}",
+                "visible": "${data.p3_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c0_q}",
+                "font-weight": "bold",
+                "visible": "${data.c0_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c0",
+                "label": "Elija una opción",
+                "data-source": "${data.c0_options}",
+                "required": "${data.c0_required}",
+                "visible": "${data.c0_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c1_q}",
+                "font-weight": "bold",
+                "visible": "${data.c1_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c1",
+                "label": "Elija una opción",
+                "data-source": "${data.c1_options}",
+                "required": "${data.c1_required}",
+                "visible": "${data.c1_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c2_q}",
+                "font-weight": "bold",
+                "visible": "${data.c2_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c2",
+                "label": "Elija una opción",
+                "data-source": "${data.c2_options}",
+                "required": "${data.c2_required}",
+                "visible": "${data.c2_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c3_q}",
+                "font-weight": "bold",
+                "visible": "${data.c3_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c3",
+                "label": "Elija una opción",
+                "data-source": "${data.c3_options}",
+                "required": "${data.c3_required}",
+                "visible": "${data.c3_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c4_q}",
+                "font-weight": "bold",
+                "visible": "${data.c4_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c4",
+                "label": "Elija una opción",
+                "data-source": "${data.c4_options}",
+                "required": "${data.c4_required}",
+                "visible": "${data.c4_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c5_q}",
+                "font-weight": "bold",
+                "visible": "${data.c5_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c5",
+                "label": "Elija una opción",
+                "data-source": "${data.c5_options}",
+                "required": "${data.c5_required}",
+                "visible": "${data.c5_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c6_q}",
+                "font-weight": "bold",
+                "visible": "${data.c6_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c6",
+                "label": "Elija una opción",
+                "data-source": "${data.c6_options}",
+                "required": "${data.c6_required}",
+                "visible": "${data.c6_visible}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.c7_q}",
+                "font-weight": "bold",
+                "visible": "${data.c7_visible}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "c7",
+                "label": "Elija una opción",
+                "data-source": "${data.c7_options}",
+                "required": "${data.c7_required}",
+                "visible": "${data.c7_visible}"
+              },
+              {
+                "type": "Footer",
+                "label": "Siguiente",
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "CIERRE"
+                  },
+                  "payload": {
+                    "delivery": "${form.delivery}",
+                    "p0": "${form.p0}",
+                    "p1": "${form.p1}",
+                    "p2": "${form.p2}",
+                    "p3": "${form.p3}",
+                    "c0": "${form.c0}",
+                    "c1": "${form.c1}",
+                    "c2": "${form.c2}",
+                    "c3": "${form.c3}",
+                    "c4": "${form.c4}",
+                    "c5": "${form.c5}",
+                    "c6": "${form.c6}",
+                    "c7": "${form.c7}",
+                    "recommend_q": "${data.recommend_q}",
+                    "recommend_options": "${data.recommend_options}",
+                    "comment_q": "${data.comment_q}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "CIERRE",
+      "title": "Tu compra (2/2)",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "delivery": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "p0": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "p1": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "p2": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "p3": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c0": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c1": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c2": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c3": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c4": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c5": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c6": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "c7": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "recommend_q": {
+          "type": "string",
+          "__example__": "Del 0 al 10, ¿qué tanto recomendaría la empresa?"
+        },
+        "recommend_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "10",
+              "title": "10 (lo recomendaría)"
+            },
+            {
+              "id": "9",
+              "title": "9"
+            },
+            {
+              "id": "8",
+              "title": "8"
+            },
+            {
+              "id": "7",
+              "title": "7"
+            },
+            {
+              "id": "6",
+              "title": "6"
+            },
+            {
+              "id": "5",
+              "title": "5"
+            },
+            {
+              "id": "4",
+              "title": "4"
+            },
+            {
+              "id": "3",
+              "title": "3"
+            },
+            {
+              "id": "2",
+              "title": "2"
+            },
+            {
+              "id": "1",
+              "title": "1"
+            },
+            {
+              "id": "0",
+              "title": "0 (no lo recomendaría)"
+            }
+          ]
+        },
+        "comment_q": {
+          "type": "string",
+          "__example__": "¿Quiere dejarnos un comentario?"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "form_cierre",
+            "children": [
+              {
+                "type": "TextBody",
+                "text": "${data.recommend_q}",
+                "font-weight": "bold"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "recommend",
+                "label": "Elija una opción",
+                "data-source": "${data.recommend_options}",
+                "required": true
+              },
+              {
+                "type": "TextArea",
+                "name": "comment",
+                "label": "Comentarios",
+                "required": false,
+                "max-length": 600,
+                "helper-text": "${data.comment_q}"
+              },
+              {
+                "type": "Footer",
+                "label": "Enviar encuesta",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "delivery": "${data.delivery}",
+                    "p0": "${data.p0}",
+                    "p1": "${data.p1}",
+                    "p2": "${data.p2}",
+                    "p3": "${data.p3}",
+                    "c0": "${data.c0}",
+                    "c1": "${data.c1}",
+                    "c2": "${data.c2}",
+                    "c3": "${data.c3}",
+                    "c4": "${data.c4}",
+                    "c5": "${data.c5}",
+                    "c6": "${data.c6}",
+                    "c7": "${data.c7}",
+                    "recommend": "${form.recommend}",
+                    "comment": "${form.comment}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

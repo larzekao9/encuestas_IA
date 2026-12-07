@@ -7,6 +7,7 @@ import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import type { AiService, SurveyAnalysis } from "./ai.service";
 import { choicesFor, isNoComment, nextStep, numbered, parseAnswer, type ScoreField } from "./chat-survey";
 import { answerFor, DEFAULT_FORM, fillPlaceholders, productNames, productScores, readAnswers, readForm, readProducts, type ProductRating } from "./survey-form";
+import { buildFlowData, FLOW_FIRST_SCREEN, fitsFlow, parseFlowAnswers } from "./survey-flow";
 import { detectGrave, detectTopics, hasLowScore, MAX_FOLLOW_UPS, type Scores } from "./survey-rules";
 
 export type DispatchResult = "sent" | "already_sent" | "no_consent" | "failed";
@@ -92,10 +93,30 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     const { customer, code } = survey.order;
     const form = readForm(survey.form);
     const greeting = fillPlaceholders(form.greeting, { cliente: customer.name, pedido: code, producto: productNames(survey) });
-    const body = whatsapp.collectsByChat ? `${greeting}\n\n${form.delivery.text}` : greeting;
+    // Con formulario, las preguntas van dentro de él; si no cabe en el formulario, sigue por chat
+    const byFlow = whatsapp.supportsFlow && fitsFlow(survey, form);
+    const chatBody = whatsapp.collectsByChat ? `${greeting}\n\n${form.delivery.text}` : greeting;
+    let body = byFlow ? greeting : chatBody;
     try {
       const sent = await whatsapp.sendInvitation(customer.phone, body, surveyId);
-      if (whatsapp.collectsByChat) {
+      let flowSent = false;
+      if (byFlow) {
+        try {
+          await whatsapp.sendFlow(customer.phone, {
+            body,
+            cta: "Responder encuesta",
+            token: surveyId,
+            screen: FLOW_FIRST_SCREEN,
+            data: buildFlowData(survey, form),
+          });
+          flowSent = true;
+        } catch (error) {
+          // Si el formulario no se puede enviar, la encuesta no se pierde: sigue por chat
+          logger.warn("No se pudo enviar el formulario; la encuesta sigue por chat", { surveyId, error: (error as Error).message });
+          body = chatBody;
+        }
+      }
+      if (!flowSent && whatsapp.collectsByChat) {
         await whatsapp.sendChoices(customer.phone, body, choicesFor(surveyId, "deliveryScore", numbered(form.delivery.options)));
       }
       const sentAt = now();
@@ -196,6 +217,15 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       return { mensaje: `¿Sobre cuál producto es su comentario: ${names.slice(0, -1).join(", ")} o ${names.at(-1)}?`, completado: false, derivar: false };
     }
     const worst = worstProduct(survey);
+    const said = survey.messages.filter((m) => m.externalId?.startsWith("reply:")).map((m) => m.body).concat(survey.comment ?? "").join(" ").toLowerCase();
+    // Ya se habló de la entrega: si un producto también salió mal y nadie lo nombró, se pregunta por él
+    if (!serious && survey.followUpCount === 1 && worst.score <= readForm(survey.form).lowScore && !said.includes(worst.name.toLowerCase())) {
+      return {
+        mensaje: `Y sobre ${worst.name}, que calificó con ${worst.score} de 5, ¿qué pasó?`,
+        completado: false,
+        derivar: false,
+      };
+    }
     return ai.followUp({
       ...scoresOf(survey),
       serious,
@@ -365,6 +395,19 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     async forceExpire(surveyId: string) {
       await surveys.update(surveyId, { expiresAt: new Date(now().getTime() - 1000) });
       await surveys.expire(now());
+    },
+
+    // El cliente envió el formulario (Flow): el token es la encuesta y debe ser de ese teléfono
+    async handleFlowResponse({ phone, token, answers }: { phone: string; token: string; answers: Record<string, unknown> }) {
+      await surveys.expire(now());
+      const survey = await surveys.findDetail(token);
+      if (!survey || survey.order.customer.phone !== phone) {
+        logger.warn("Formulario de una encuesta que no corresponde a ese teléfono");
+        return;
+      }
+      if (survey.status !== "SENT") return; // ya respondida o vencida
+      const { scores, comment, extra } = parseFlowAnswers(survey, readForm(survey.form), answers);
+      return service.submitForm(survey.id, { ...scores, comment }, extra);
     },
 
     // Mensaje que llega por WhatsApp: se busca a qué encuesta corresponde

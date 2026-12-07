@@ -9,5 +9,6 @@ export function createWhatsAppProvider(config: Config): WhatsAppProvider {
   if (!config.KAPSO_API_KEY || !config.KAPSO_PHONE_NUMBER_ID) {
     throw new AppError("Faltan KAPSO_API_KEY o KAPSO_PHONE_NUMBER_ID");
   }
-  return new KapsoProvider(config.KAPSO_API_KEY, config.KAPSO_PHONE_NUMBER_ID);
+  const flow = config.KAPSO_FLOW_ID ? { id: config.KAPSO_FLOW_ID, mode: config.KAPSO_FLOW_MODE } : undefined;
+  return new KapsoProvider(config.KAPSO_API_KEY, config.KAPSO_PHONE_NUMBER_ID, flow);
 }

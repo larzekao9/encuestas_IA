@@ -4,6 +4,7 @@ import type { WhatsAppProvider } from "./types";
 export class MockWhatsAppProvider implements WhatsAppProvider {
   readonly name = "mock";
   readonly collectsByChat = false;
+  readonly supportsFlow = false;
 
   async sendInvitation(_phone: string, _text: string, surveyId: string) {
     return { executionId: `mock-${surveyId}` };
@@ -12,6 +13,8 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
   async sendText() {}
 
   async sendChoices() {}
+
+  async sendFlow() {}
 
   async handoff() {}
 }

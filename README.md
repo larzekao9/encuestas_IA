@@ -64,3 +64,17 @@ y solo llega a números activados en las últimas 24 horas.
 
 El proxy expone solo el webhook. La URL del túnel cambia cada vez que se reinicia.
 Para volver al simulador: `WHATSAPP_PROVIDER=mock`.
+
+## Encuesta como formulario de WhatsApp (Flow)
+
+En vez de preguntar una por una en el chat, la encuesta puede abrirse como un formulario
+de WhatsApp (dos pantallas, con estrellas, criterios propios y comentario). Las respuestas
+entran a la misma encuesta y la IA sigue igual: análisis, alerta y repregunta por chat.
+
+- El JSON del formulario es fijo: `npm run flow:json` lo escribe en `kapso/encuesta-flow.json`.
+  Los textos de cada encuesta (preguntas, productos, criterios del panel) viajan en cada envío,
+  así que cambiar la encuesta en el panel **no** obliga a publicar otra versión.
+- Caben hasta 4 productos y 8 criterios propios; un pedido que no quepa sigue por chat.
+- En `.env`: `KAPSO_FLOW_ID` (id del Flow en Meta) y `KAPSO_FLOW_MODE` (`draft` para probar
+  sin publicar, `published` para el flujo real). Sin `KAPSO_FLOW_ID` todo sigue por chat.
+- Fuera de las 24 horas, Meta exige enviar el Flow dentro de una plantilla aprobada.

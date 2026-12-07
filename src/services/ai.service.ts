@@ -37,6 +37,8 @@ const followUpSchema = (severalProducts?: boolean, serious?: boolean) =>
   .refine((f) => (!serious && (f.completado || f.derivar)) || f.mensaje.includes("?"), "repregunta sin pregunta")
   // Con un solo producto, preguntar cuál es (o qué pedido) no tiene sentido
   .refine((f) => severalProducts || !/(cu[aá]l|qu[eé])\s+(fue\s+|es\s+|era\s+)?(el\s+)?(producto|pedido)/i.test(f.mensaje), "pregunta lo que ya se sabe")
+  // Un reclamo de entrega no se aclara preguntando por lugares
+  .refine((f) => serious || !/(en qu[eé] (lugar|parte|sitio)|d[oó]nde)/i.test(f.mensaje), "pregunta por el lugar")
   .refine((f) => !/(^|[\s¿¡,])(podr[ií]as|puedes|tienes|quieres|notaste|tu|tus)(?=[\s?.,!]|$)/i.test(f.mensaje), "tutea al cliente");
 
 export type SurveyAnalysis = Omit<z.infer<typeof analysisSchema>, "temas"> & { temas: string[]; isFallback: boolean };
@@ -250,6 +252,7 @@ export function createAiService(provider: AIProvider) {
               ? `- El cliente ya escribió: "${input.transcript.filter((m) => m.author === "cliente").at(-1)!.text}". No preguntes "qué pasó". Haz una sola pregunta para saber más sobre ESE mismo asunto, sin cambiar de tema.`
               : `- Tu primer mensaje es una pregunta abierta sobre qué pasó con ${lowestAspect(input)}, nombrándolo así y sin sugerir problemas. Nunca digas "nota más baja".`,
             "- No repitas lo que el cliente ya dijo.",
+            "- Si el motivo es una demora en la entrega, pregunta cuánto esperó o si le avisaron del retraso. Nunca preguntes en qué lugar ocurrió ni quién entregó.",
             `- Ya sabes que el producto es ${input.productName} y cuál es el pedido: NUNCA preguntes cuál producto o cuál pedido.`,
             "- No diagnostiques, no recomiendes dosis ni tratamientos, no prometas cambios ni descuentos.",
             input.serious

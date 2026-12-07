@@ -17,7 +17,9 @@
     "webhook:register": "node scripts/webhook-register.mjs",
     "products:import": "tsx scripts/import-products.ts",
     "ai:try": "tsx scripts/try-ai.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "flow:json": "tsx scripts/flow-json.ts",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
