@@ -46,5 +46,5 @@ export interface AIProvider {
   readonly name: string;
   readonly model: string | null;
   // Devuelve el JSON sin validar: la validación es del servicio
-  completeJson(task: AiTask): Promise<unknown>;
+  completeJson(task: AiTask, signal?: AbortSignal): Promise<unknown>;
 }

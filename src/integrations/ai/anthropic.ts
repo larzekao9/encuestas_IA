@@ -10,17 +10,21 @@ export class AnthropicProvider implements AIProvider {
     apiKey: string,
     readonly model: string,
   ) {
-    this.client = new Anthropic({ apiKey, timeout: 30_000, maxRetries: 1 });
+    this.client = new Anthropic({ apiKey, timeout: 30_000, maxRetries: 0 });
   }
 
-  async completeJson({ system, prompt, schema }: AiTask): Promise<unknown> {
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: 4000,
-      system,
-      messages: [{ role: "user", content: prompt }],
-      output_config: { format: zodOutputFormat(schema) },
-    });
+  async completeJson({ system, prompt, schema, kind }: AiTask, signal?: AbortSignal): Promise<unknown> {
+    const response = await this.client.messages.create(
+      {
+        model: this.model,
+        // Las salidas son JSON cortos; solo el reporte necesita más
+        max_tokens: kind === "report" ? 1800 : 700,
+        system,
+        messages: [{ role: "user", content: prompt }],
+        output_config: { format: zodOutputFormat(schema) },
+      },
+      { signal },
+    );
     // Un rechazo o una respuesta cortada no traen el JSON completo
     if (response.stop_reason !== "end_turn") throw new Error(`Respuesta incompleta: ${response.stop_reason}`);
     const text = response.content.find((block) => block.type === "text");

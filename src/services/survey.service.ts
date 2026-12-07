@@ -161,9 +161,10 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     analysis.temas.join(", ") || analysis.resumen;
 
   // Con una alerta abierta (caso grave) o a pedido de la IA, pasa al equipo
-  async function close(surveyId: string, handoffReason?: string) {
+  // known: análisis ya hecho con el mismo texto del cliente (no se paga la IA dos veces)
+  async function close(surveyId: string, handoffReason?: string, known?: SurveyAnalysis) {
     const survey = await load(surveyId);
-    const analysis = await analyze(survey);
+    const analysis = known ?? (await analyze(survey));
     const handoff = handoffReason !== undefined || analysis.gravedad === "alta" || !!survey.alert;
     if (handoff) {
       const reason =
@@ -237,22 +238,27 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
           : await productQuestion(product);
         return !others.length || question.includes(product.name) ? question : `${product.name}: ${question}`;
       };
-      const otherProducts: ProductRating[] = [];
-      for (const { product } of others) {
-        otherProducts.push({
-          productId: product.id,
-          categoryId: product.categoryId,
-          name: product.name,
-          question: await questionFor(product),
-          score: null,
-        });
-      }
+      // Cada pregunta puede pedirle a la IA: se generan todas a la vez
+      const [primaryQuestion, otherProducts] = await Promise.all([
+        questionFor(primary.product),
+        Promise.all(
+          others.map(
+            async ({ product }): Promise<ProductRating> => ({
+              productId: product.id,
+              categoryId: product.categoryId,
+              name: product.name,
+              question: await questionFor(product),
+              score: null,
+            }),
+          ),
+        ),
+      ]);
       const survey = await surveys.create({
         orderId,
         productId: primary.productId,
         form,
         // Si el administrador escribió la pregunta, se usa la suya; si no, la IA
-        productQuestion: await questionFor(primary.product),
+        productQuestion: primaryQuestion,
         otherProducts: otherProducts.map((p) => ({ ...p })),
         isDemo: order.isDemo,
         createdAt: now(),
@@ -316,7 +322,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       const serious = !!(await load(surveyId)).alert;
 
       const needsFollowUp = serious || hasLowScore(answer, form.lowScore) || otherProducts.some((p) => p.score! <= form.lowScore) || answers.some((a) => a.bad) || (!!answer.comment && analysis.requiereSeguimiento);
-      if (!needsFollowUp) return close(surveyId);
+      if (!needsFollowUp) return close(surveyId, undefined, analysis);
 
       const next = await ask(surveyId);
       await say(await load(surveyId), "AI", next.mensaje);

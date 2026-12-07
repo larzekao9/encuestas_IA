@@ -159,3 +159,26 @@ describe("IA con fallos", () => {
     expect(detectGrave("Ningún animal se enfermó y no tenía moho")).toEqual([]);
   });
 });
+
+describe("costo de la IA", () => {
+  it("una encuesta sin problemas se analiza una sola vez", async () => {
+    const mock = new MockAIProvider();
+    let analyses = 0;
+    const counting: AIProvider = {
+      name: "contador",
+      model: null,
+      completeJson: async (task) => (task.kind === "analysis" && analyses++, mock.completeJson(task)),
+    };
+    const service = createSurveyService({
+      surveys: createSurveyModel(db),
+      orders: createOrderModel(db),
+      ai: createAiService(counting),
+      whatsapp: new MockWhatsAppProvider(),
+      expiryHours: 48,
+    });
+    const survey = await deliveredSurvey();
+    await service.submitForm(survey.id, { ...good, comment: "Todo bien" });
+    expect(analyses).toBe(1);
+    expect((await db.survey.findUniqueOrThrow({ where: { id: survey.id } })).status).toBe("COMPLETED");
+  });
+});
