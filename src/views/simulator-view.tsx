@@ -109,6 +109,10 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
         ))}
         {analysis && (
           <>
+            <hr className="my-2 border-stone-200" />
+            <p className="text-xs font-semibold uppercase text-stone-500">Lo que dijo el cliente</p>
+            {analysis.customerQuote ? <p>«{analysis.customerQuote}»</p> : <p className="italic text-stone-500">Sin comentario: solo calificaciones.</p>}
+            <p className="pt-1 text-xs font-semibold uppercase text-stone-500">Interpretación automática (no es palabra del cliente)</p>
             <p>Sentimiento: {SENTIMENT[analysis.sentiment]}</p>
             <p>Gravedad: {SEVERITY[analysis.severity]}</p>
             <p>Temas: {analysis.topics.join(", ") || "ninguno"}</p>

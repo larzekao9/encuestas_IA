@@ -4,7 +4,7 @@ import type { AIProvider, AiTask, AnalysisInput, FollowUpInput, QuestionInput, R
 import { logger } from "@/lib/logger";
 import { sanitize } from "./ai-safety";
 import { heuristicAnalysis, templateCriterion, templateFollowUp, templateQuestion, templateReport } from "./ai-fallbacks";
-import { detectGrave, GRAVE_TOPICS, TOPICS } from "./survey-rules";
+import { detectGrave, GRAVE_TOPICS, hasLowScore, TOPICS } from "./survey-rules";
 
 // Una sola pregunta, y que se responda con la escala "Muy mal … Excelente" (no con sí o no)
 const questionSchema = z.object({
@@ -41,7 +41,8 @@ const followUpSchema = (severalProducts?: boolean, serious?: boolean) =>
   .refine((f) => serious || !/(en qu[eé] (lugar|parte|sitio)|d[oó]nde)/i.test(f.mensaje), "pregunta por el lugar")
   .refine((f) => !/(^|[\s¿¡,])(podr[ií]as|puedes|tienes|quieres|notaste|tu|tus)(?=[\s?.,!]|$)/i.test(f.mensaje), "tutea al cliente");
 
-export type SurveyAnalysis = Omit<z.infer<typeof analysisSchema>, "temas"> & { temas: string[]; isFallback: boolean };
+// scoresOnly: el cliente no escribió nada; el análisis sale solo de las notas, sin IA
+export type SurveyAnalysis = Omit<z.infer<typeof analysisSchema>, "temas"> & { temas: string[]; isFallback: boolean; scoresOnly?: boolean };
 
 const criterionSuggestion = z.object({
   pregunta: z.string().min(8).max(200),
@@ -188,6 +189,22 @@ export function createAiService(provider: AIProvider) {
     async analyze(original: AnalysisInput): Promise<SurveyAnalysis> {
       // Lo graves se detectan en el texto original; la IA y lo que se guarda ven el texto limpio
       const input = { ...original, customerText: sanitize(original.customerText) };
+      // Sin texto del cliente la IA no tiene nada que resumir y se pone a inventar: se usan solo las notas
+      if (!input.customerText.trim()) {
+        const low = hasLowScore(input, input.lowScore) || !!input.extra?.some((a) => a.bad);
+        return {
+          resumen: low
+            ? "El cliente no dejó comentario; solo calificaciones, y alguna es baja."
+            : "El cliente no dejó comentario; solo calificaciones.",
+          citaCliente: "",
+          temas: [],
+          sentimiento: low ? "negativo" : input.productScore >= 4 && input.deliveryScore >= 4 ? "positivo" : "neutro",
+          gravedad: low ? "media" : "baja",
+          requiereSeguimiento: low,
+          isFallback: false,
+          scoresOnly: true,
+        };
+      }
       const { data, isFallback } = await run(
         {
           kind: "analysis",

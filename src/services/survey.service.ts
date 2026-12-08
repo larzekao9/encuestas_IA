@@ -171,8 +171,8 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       requiresFollowUp: analysis.requiereSeguimiento,
       customerQuote: analysis.citaCliente,
       summary: analysis.resumen,
-      provider: analysis.isFallback ? "respaldo" : ai.providerName,
-      model: analysis.isFallback ? null : ai.model,
+      provider: analysis.scoresOnly ? "reglas sobre las notas" : analysis.isFallback ? "respaldo" : ai.providerName,
+      model: analysis.isFallback || analysis.scoresOnly ? null : ai.model,
       isFallback: analysis.isFallback,
     });
     return analysis;

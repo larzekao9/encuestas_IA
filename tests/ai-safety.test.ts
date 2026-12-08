@@ -111,3 +111,18 @@ describe("plazo de la IA", () => {
     expect(AI_DEADLINE_MS).toBeLessThanOrEqual(30_000);
   });
 });
+
+describe("encuesta sin comentario", () => {
+  const base = { deliveryScore: 2, productScore: 3, recommendScore: 7, productName: "K-NINO", lowScore: 3, customerText: "" };
+
+  it("no llama a la IA y no inventa lo que el cliente dijo", async () => {
+    const { tasks, provider } = recording({ ...analysisJson, resumen: "Mencionó que las notas son malas", temas: ["rechazo del alimento"] });
+    const analysis = await createAiService(provider).analyze(base);
+    expect(tasks).toHaveLength(0);
+    expect(analysis.scoresOnly).toBe(true);
+    expect(analysis.temas).toEqual([]);
+    expect(analysis.citaCliente).toBe("");
+    expect(analysis.resumen).toContain("no dejó comentario");
+    expect(analysis.sentimiento).toBe("negativo");
+  });
+});
