@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { AnalyticsModel, Filters } from "@/models/analytics.model";
-import { computeDashboard } from "@/services/dashboard.service";
+import { computeDashboard, topicCases, topicTrends } from "@/services/dashboard.service";
+import { previousPeriod } from "@/services/report.service";
+import { TOPICS } from "@/services/survey-rules";
 
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
 
@@ -10,6 +12,7 @@ const query = z.object({
   hasta: optional(z.iso.date()),
   categoria: optional(z.string().min(1)),
   producto: optional(z.string().min(1)),
+  tema: optional(z.enum(TOPICS)),
 });
 
 export function readFilters(params: unknown) {
@@ -26,10 +29,20 @@ export function readFilters(params: unknown) {
 
 export async function dashboardController(params: unknown, model: AnalyticsModel) {
   const { values, filters } = readFilters(params);
-  const [surveys, deliveries, options] = await Promise.all([
+  const previous = previousPeriod(filters);
+  const [surveys, deliveries, options, before] = await Promise.all([
     model.surveys(filters),
     model.deliveries(filters),
     model.filterOptions(),
+    previous ? Promise.all([model.surveys(previous), model.deliveries(previous)]) : null,
   ]);
-  return { data: computeDashboard(surveys, deliveries, filters), options, values };
+  const data = computeDashboard(surveys, deliveries, filters);
+  return {
+    data,
+    options,
+    values,
+    // Cuánto cambió cada queja frente al período anterior (solo con Desde y Hasta)
+    trends: topicTrends(data, before && computeDashboard(before[0], before[1], previous!)),
+    cases: values.tema ? topicCases(surveys, values.tema) : [],
+  };
 }

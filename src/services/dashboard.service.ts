@@ -27,15 +27,20 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
   const notes = answered
     .flatMap((s) => [s.deliveryScore, ...productRatings(s, filters).map((p) => p.score)])
     .filter((n): n is number => n !== null);
+  // Por separado, para que una mala entrega no se esconda detrás de un buen producto
+  const deliveryNotes = answered.map((s) => s.deliveryScore).filter((n): n is number => n !== null);
+  const productNotes = answered.flatMap((s) => productRatings(s, filters).map((p) => p.score));
   const recommend = answered.map((s) => s.recommendScore).filter((n): n is number => n !== null);
   const promoters = recommend.filter((n) => n >= 9).length;
   const detractors = recommend.filter((n) => n <= 6).length;
 
   const byProduct = new Map<string, number[]>();
+  const byCategory = new Map<string, number[]>();
   const topics = new Map<string, number>();
   for (const s of answered) {
-    for (const { name, score } of productRatings(s, filters)) {
+    for (const { name, score, categoryId } of productRatings(s, filters)) {
       byProduct.set(name, [...(byProduct.get(name) ?? []), score]);
+      byCategory.set(categoryId, [...(byCategory.get(categoryId) ?? []), score]);
     }
     if (s.analysis && s.analysis.sentiment !== "POSITIVE") {
       for (const topic of s.analysis.topics) topics.set(topic, (topics.get(topic) ?? 0) + 1);
@@ -63,10 +68,19 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
     sent: surveys.length,
     answered: answered.length,
     responseRate: percent(answered.length, surveys.length),
+    deliverySatisfaction: percent(deliveryNotes.filter((n) => n >= 4).length, deliveryNotes.length),
+    deliveryCount: deliveryNotes.length,
+    productSatisfaction: percent(productNotes.filter((n) => n >= 4).length, productNotes.length),
+    productCount: productNotes.length,
     satisfaction: percent(notes.filter((n) => n >= 4).length, notes.length),
+    npsCount: recommend.length,
     nps: recommend.length ? Math.round(((promoters - detractors) / recommend.length) * 100) : null,
     products: [...byProduct]
       .map(([name, values]) => ({ name, value: average(values)!, count: values.length }))
+      .sort((a, b) => b.value - a.value || b.count - a.count),
+    // El nombre de la categoría lo pone la pantalla; con cientos de productos esto sigue siendo corto
+    categories: [...byCategory]
+      .map(([id, values]) => ({ id, value: average(values)!, count: values.length }))
       .sort((a, b) => b.value - a.value || b.count - a.count),
     topics: [...topics].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
     criteria: [...criteria].map(([id, c]) => ({
@@ -89,3 +103,29 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
 }
 
 export type Dashboard = ReturnType<typeof computeDashboard>;
+
+const share = (d: Dashboard, topic: string) =>
+  d.answered ? Math.round(((d.topics.find((t) => t.name === topic)?.value ?? 0) / d.answered) * 100) : 0;
+
+// Puntos porcentuales que cambió cada queja frente al período anterior (sin datos antes, no hay tendencia)
+export function topicTrends(now: Dashboard, before: Dashboard | null): Record<string, number> {
+  if (!before?.answered) return {};
+  return Object.fromEntries(now.topics.map((t) => [t.name, share(now, t.name) - share(before, t.name)]));
+}
+
+// Encuestas respondidas que mencionan un tema, las más recientes primero
+export function topicCases(surveys: SurveyRow[], topic: string) {
+  return surveys
+    .filter((s) => s.respondedAt && s.analysis?.topics.includes(topic))
+    .sort((a, b) => b.respondedAt!.getTime() - a.respondedAt!.getTime())
+    .map((s) => ({
+      id: s.id,
+      date: s.respondedAt!,
+      product: s.product.name,
+      deliveryScore: s.deliveryScore,
+      productScore: s.productScore,
+      grave: s.analysis!.severity === "HIGH",
+      quote: s.analysis!.customerQuote,
+      summary: s.analysis!.summary,
+    }));
+}
