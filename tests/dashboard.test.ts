@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeDashboard, topicCases, topicTrends } from "@/services/dashboard.service";
+import { effectiveTopics } from "@/services/survey-rules";
 
 type Surveys = Parameters<typeof computeDashboard>[0];
 type Deliveries = Parameters<typeof computeDashboard>[1];
@@ -75,5 +76,21 @@ describe("cifras del dashboard", () => {
     });
     const surveys = [row("a", 1, ["precio"]), row("b", 5, ["precio"]), row("c", 3, ["otro"])] as unknown as Surveys;
     expect(topicCases(surveys, "precio").map((c) => c.id)).toEqual(["b", "a"]);
+  });
+
+  it("los temas corregidos por una persona reemplazan a los de la IA", () => {
+    const ai = { topics: ["precio"], correctedTopics: [], correctedAt: null };
+    const fixed = { topics: ["precio"], correctedTopics: ["empaque dañado"], correctedAt: new Date() };
+    const cleared = { topics: ["precio"], correctedTopics: [], correctedAt: new Date() };
+    expect(effectiveTopics(ai)).toEqual(["precio"]);
+    expect(effectiveTopics(fixed)).toEqual(["empaque dañado"]);
+    expect(effectiveTopics(cleared)).toEqual([]);
+
+    const withAnalysis = (analysis: object) => ({ ...survey(5, 5, 9), analysis }) as unknown as Surveys[number];
+    // Una persona agrega un tema a una respuesta que la IA veía positiva: cuenta
+    const dashboard = computeDashboard([withAnalysis({ sentiment: "POSITIVE", severity: "LOW", ...fixed })], []);
+    expect(dashboard.topics).toEqual([{ name: "empaque dañado", value: 1 }]);
+    // Si la corrige a "ninguno", la queja desaparece
+    expect(computeDashboard([withAnalysis({ sentiment: "NEGATIVE", severity: "LOW", ...cleared })], []).topics).toEqual([]);
   });
 });

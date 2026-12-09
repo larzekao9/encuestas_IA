@@ -34,6 +34,9 @@ export interface ReportFacts {
   answered: number;
   responseRate: number | null;
   satisfaction: number | null;
+  // Por separado, para que una mala entrega no se esconda detrás de un buen producto
+  deliverySatisfaction?: number | null;
+  productSatisfaction?: number | null;
   nps: number | null;
   serious: number;
   best?: { name: string; value: number };

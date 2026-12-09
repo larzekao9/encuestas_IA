@@ -2,11 +2,12 @@ import type { ReportFacts } from "@/integrations/ai/types";
 import type { AnalyticsModel, Filters } from "@/models/analytics.model";
 import type { ReportModel } from "@/models/report.model";
 import type { AiService } from "./ai.service";
-import { computeDashboard, type Dashboard } from "./dashboard.service";
+import { computeDashboard, MIN_PRODUCT_RESPONSES, type Dashboard } from "./dashboard.service";
 import { productNames } from "./survey-form";
 import { ValidationError } from "@/lib/errors";
 
 const MAX_COMMENTS = 40;
+const pct = (value: number | null) => (value === null ? "sin datos" : `${value} %`);
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
 
 type SurveyRow = Awaited<ReturnType<AnalyticsModel["surveys"]>>[number];
@@ -56,23 +57,27 @@ export function createReportService({ analytics, ai, saved }: { analytics: Analy
         : null;
       const figures = [
         `Encuestas enviadas: ${d.sent}. Respondidas: ${d.answered} (${d.responseRate} %).`,
-        `Satisfacción (notas 4 y 5): ${d.satisfaction} %. NPS: ${d.nps} (de -100 a 100).`,
-        `Casos de gravedad alta: ${serious}.`,
+        `Satisfacción de entrega (notas 4 y 5): ${pct(d.deliverySatisfaction)} (${d.deliveryCount} respuestas). Satisfacción de producto (notas 4 y 5): ${pct(d.productSatisfaction)} (${d.productCount} respuestas). NPS: ${d.nps} (de -100 a 100).`,
+        // Es la gravedad que cada análisis le dio a la encuesta; no es lo mismo que los temas graves
+        `Encuestas con gravedad alta según su análisis: ${serious}.`,
         ...(change ? [change] : []),
         ...d.products.map((p) => `Producto ${p.name}: nota ${p.value} de 5 (respuestas: ${p.count}).`),
         ...d.topics.map((t) => `Queja "${t.name}": ${t.value} (encuestas).`),
         ...d.criteria.map((c) => `Criterio "${c.question}": ${c.badPercent} % respuestas malas de ${c.total}.`),
       ];
+      const reliable = d.products.filter((p) => p.count >= MIN_PRODUCT_RESPONSES);
       const facts: ReportFacts = {
         sent: d.sent,
         answered: d.answered,
         responseRate: d.responseRate,
         satisfaction: d.satisfaction,
+        deliverySatisfaction: d.deliverySatisfaction,
+        productSatisfaction: d.productSatisfaction,
         nps: d.nps,
         serious,
-        // Con un solo producto no hay mejor ni peor
-        best: d.products.length > 1 ? d.products[0] : undefined,
-        worst: d.products.length > 1 ? d.products.at(-1) : undefined,
+        // Solo con productos que tengan respuestas suficientes, y con dos o más para poder comparar
+        best: reliable.length > 1 ? reliable[0] : undefined,
+        worst: reliable.length > 1 ? reliable.at(-1) : undefined,
         topTopic: d.topics[0],
         change: change ?? undefined,
       };

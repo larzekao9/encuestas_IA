@@ -72,11 +72,57 @@ function mixesProducts(text: string, products: ReturnType<typeof productFigures>
   });
 }
 
-// La IA redacta, pero no puede escribir una cifra que no esté en los datos
-// ni atribuirle a un producto la nota de otro
+const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+const TOPIC_LINE = /^Queja "(.+)": (\d+) \(encuestas\)\.$/;
+const topicFigures = (figures: string[]) =>
+  figures.flatMap((f) => {
+    const m = f.match(TOPIC_LINE);
+    return m ? [{ name: m[1]!, count: m[2]! }] : [];
+  });
+
+// Raíz de cada palabra de 4 letras o más: "demoras" y "demora" se parecen, "alergias" y "alimento" no
+const stems = (text: string) => new Set(normalize(text).match(/\p{L}{4,}/gu)?.map((w) => w.slice(0, 5)) ?? []);
+
+// "alergias en mascotas (6 encuestas)" cuando las 6 encuestas son de "rechazo del alimento":
+// la cantidad de encuestas de una queja tiene que ir con el nombre de esa queja
+function mislabelsTopic(text: string, topics: ReturnType<typeof topicFigures>) {
+  return text.split(/[.;!?]\s+/).some((sentence) =>
+    sentence.split(/[,;]|\sy\s/).some((clause) => {
+      const count = clause.match(/\b(\d+)\s+encuestas?\b/)?.[1];
+      if (!count || /respond|enviad/i.test(clause)) return false;
+      const candidates = topics.filter((t) => t.count === count);
+      if (!candidates.length) return false;
+      const words = stems(clause);
+      return !candidates.some((t) => [...stems(t.name)].some((w) => words.has(w)));
+    }),
+  );
+}
+
+// Palabras de salud que la IA no puede traer por su cuenta: tienen que estar en los datos
+const HEALTH = /alergi|reaccion|intoxic|envenen|enferm|diarrea|vomit|muert|contagi|toxic|infecc/g;
+function inventsHealthClaim(text: string, data: string) {
+  const known = normalize(data);
+  return (normalize(text).match(HEALTH) ?? []).some((word) => !known.includes(word));
+}
+
+// "KTITO CACHORRO causó alergias" solo si algún cliente lo dijo de ese producto (los comentarios van con el nombre del producto)
+function blamesWrongProduct(text: string, products: ReturnType<typeof productFigures>, data: string) {
+  const comments = data.split("\n").filter((line) => line.startsWith("- ")).map(normalize);
+  return text.split(/(?<=[.;!?])\s+/).some((sentence) => {
+    const clean = normalize(sentence);
+    const named = products.filter((p) => clean.includes(normalize(p.name)));
+    const words = clean.match(HEALTH) ?? [];
+    return words.some((word) => named.some((p) => !comments.some((c) => c.includes(normalize(p.name)) && c.includes(word))));
+  });
+}
+
+// La IA redacta, pero no puede escribir una cifra que no esté en los datos,
+// atribuirle a un producto la nota de otro, ni cambiarle el nombre a una queja
 const reportSchema = (data: string, figures: string[]) => {
   const known = new Set(numbersIn(data));
   const products = productFigures(figures);
+  const topics = topicFigures(figures);
   return z
     .object({
       resumen: z.string().min(1).max(900),
@@ -84,7 +130,10 @@ const reportSchema = (data: string, figures: string[]) => {
       recomendaciones: z.array(z.string().min(1).max(300)).max(5),
     })
     .refine((r) => numbersIn([r.resumen, ...r.hallazgos, ...r.recomendaciones].join(" ")).every((n) => known.has(n)), "cifra inventada")
-    .refine((r) => ![r.resumen, ...r.hallazgos, ...r.recomendaciones].some((t) => mixesProducts(t, products)), "nota de otro producto");
+    .refine((r) => ![r.resumen, ...r.hallazgos, ...r.recomendaciones].some((t) => mixesProducts(t, products)), "nota de otro producto")
+    .refine((r) => ![r.resumen, ...r.hallazgos, ...r.recomendaciones].some((t) => mislabelsTopic(t, topics)), "queja con otro nombre")
+    .refine((r) => ![r.resumen, ...r.hallazgos, ...r.recomendaciones].some((t) => inventsHealthClaim(t, data)), "causa de salud inventada")
+    .refine((r) => ![r.resumen, ...r.hallazgos, ...r.recomendaciones].some((t) => blamesWrongProduct(t, products, data)), "problema de salud de otro producto");
 };
 
 // Plazo total por tarea de IA (los dos intentos juntos)
@@ -177,7 +226,7 @@ export function createAiService(provider: AIProvider) {
           kind: "report",
           input,
           schema,
-          system: `${BASE} Redactas el reporte de satisfacción para la gerencia de una empresa de nutrición animal. Usa solo los datos dados, no inventes cifras ni causas. Cuando hay comparación con el período anterior, menciónala. No recomiendes dosis ni tratamientos.`,
+          system: `${BASE} Redactas el reporte de satisfacción para la gerencia de una empresa de nutrición animal. Usa solo los datos dados, no inventes cifras ni causas. Cuando nombres una queja escribe su nombre tal cual aparece entre comillas en las cifras; no inventes otras categorías ni causas de salud (alergias, enfermedades) que los datos no digan. Cuando hay comparación con el período anterior, menciónala. No recomiendes dosis ni tratamientos.`,
           prompt: `${data}\n\nEscribe: resumen (3 o 4 frases), hallazgos (hasta 4, lo más importante primero) y recomendaciones (hasta 4 acciones concretas para el equipo). Si hay pocas respuestas, dilo.`,
         },
         schema,

@@ -1,5 +1,5 @@
 import type { Dashboard } from "@/services/dashboard.service";
-import type { topicCases } from "@/services/dashboard.service";
+import { MIN_PRODUCT_RESPONSES, type topicCases } from "@/services/dashboard.service";
 import { GRAVE_TOPICS } from "@/services/survey-rules";
 import type { SavedReportItem } from "@/services/report.service";
 import { HorizontalBars } from "./bar-chart";
@@ -27,9 +27,6 @@ function describe(filters: Props["values"], options: Props["options"]) {
   ].filter(Boolean).join(" · ");
 }
 
-// Un producto con una o dos notas no dice nada todavía
-const MIN_RESPONSES = 3;
-
 const show = (value: number | null, suffix = "") => (value === null ? "—" : `${value}${suffix}`);
 
 export function DashboardView({ data, options, values, trends, cases, history, generateReport }: Props) {
@@ -40,7 +37,7 @@ export function DashboardView({ data, options, values, trends, cases, history, g
     ["Satisfacción de producto", show(data.productSatisfaction, " %"), `notas 4 y 5 · ${data.productCount} respuestas`],
     ["NPS", show(data.nps), `de -100 a 100 · ${data.npsCount} respuestas`],
   ];
-  const reliable = data.products.filter((p) => p.count >= MIN_RESPONSES);
+  const reliable = data.products.filter((p) => p.count >= MIN_PRODUCT_RESPONSES);
   const worst = [...reliable].sort((a, b) => a.value - b.value || b.count - a.count).slice(0, 10);
   const best = [...reliable].sort((a, b) => b.value - a.value || b.count - a.count).slice(0, 5);
   // Las quejas graves primero; el resto, de más a menos frecuentes
@@ -171,13 +168,13 @@ export function DashboardView({ data, options, values, trends, cases, history, g
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">
           <h2 className="mb-2 font-semibold">Productos a revisar</h2>
-          <p className="mb-2 text-xs text-stone-500">Los 10 con peor nota y al menos {MIN_RESPONSES} respuestas.</p>
-          <RankedList rows={worst} empty={`Ningún producto llega aún a ${MIN_RESPONSES} respuestas.`} />
+          <p className="mb-2 text-xs text-stone-500">Los 10 con peor nota y al menos {MIN_PRODUCT_RESPONSES} respuestas.</p>
+          <RankedList rows={worst} empty={`Ningún producto llega aún a ${MIN_PRODUCT_RESPONSES} respuestas.`} />
         </section>
         <section className="card">
           <h2 className="mb-2 font-semibold">Mejores productos</h2>
-          <p className="mb-2 text-xs text-stone-500">Los 5 con mejor nota y al menos {MIN_RESPONSES} respuestas.</p>
-          <RankedList rows={best} empty={`Ningún producto llega aún a ${MIN_RESPONSES} respuestas.`} />
+          <p className="mb-2 text-xs text-stone-500">Los 5 con mejor nota y al menos {MIN_PRODUCT_RESPONSES} respuestas.</p>
+          <RankedList rows={best} empty={`Ningún producto llega aún a ${MIN_PRODUCT_RESPONSES} respuestas.`} />
         </section>
       </div>
 

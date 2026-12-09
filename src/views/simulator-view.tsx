@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { effectiveTopics, TOPICS } from "@/services/survey-rules";
 import { productNames, productScores, readAnswers, readForm, readProducts } from "@/services/survey-form";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
 import { Conversation } from "./conversation";
 import { ScrollToNew } from "./scroll-to-new";
-import { SENTIMENT, SEVERITY, SURVEY_STATUS } from "./labels";
+import { formatDate, SENTIMENT, SEVERITY, SURVEY_STATUS } from "./labels";
 import { ActionForm, Submit, type FormAction } from "./ui";
 
 type Conversations = Awaited<ReturnType<SurveyModel["listConversations"]>>;
@@ -42,12 +43,13 @@ function Scale({ name, legend, from, to }: { name: string; legend: string; from:
   );
 }
 
-export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, expireSurvey }: {
+export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, expireSurvey, correctTopics }: {
   readOnly: boolean;
   survey: SurveyDetail;
   submitSurvey: FormAction;
   sendReply: FormAction;
   expireSurvey: FormAction;
+  correctTopics: FormAction;
 }) {
   const hidden = <input type="hidden" name="surveyId" value={survey.id} />;
   const { analysis } = survey;
@@ -115,7 +117,26 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
             <p className="pt-1 text-xs font-semibold uppercase text-stone-500">Interpretación automática (no es palabra del cliente)</p>
             <p>Sentimiento: {SENTIMENT[analysis.sentiment]}</p>
             <p>Gravedad: {SEVERITY[analysis.severity]}</p>
-            <p>Temas: {analysis.topics.join(", ") || "ninguno"}</p>
+            <p>Temas de la IA: {analysis.topics.join(", ") || "ninguno"}</p>
+            {analysis.correctedAt && (
+              <p className="font-medium">Corregido por una persona el {formatDate(analysis.correctedAt)}: {analysis.correctedTopics.join(", ") || "ninguno"}</p>
+            )}
+            <details className="py-1">
+              <summary className="cursor-pointer font-medium underline">Corregir temas</summary>
+              <ActionForm action={correctTopics} className="mt-2 space-y-2">
+                {hidden}
+                <p className="text-xs text-stone-500">Marca los temas que sí corresponden. Estos son los que cuentan en el dashboard. Lo que dijo la IA no se borra.</p>
+                {TOPICS.map((topic) => (
+                  <label key={topic} className="flex items-center gap-2">
+                    <input type="checkbox" name="topics" value={topic} defaultChecked={effectiveTopics(analysis).includes(topic)} /> {topic}
+                  </label>
+                ))}
+                <div className="flex flex-wrap gap-2">
+                  <Submit>Guardar corrección</Submit>
+                  {analysis.correctedAt && <button type="submit" name="restore" value="1" className="rounded border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100">Volver a los de la IA</button>}
+                </div>
+              </ActionForm>
+            </details>
             <p>{analysis.summary}</p>
             <p className="text-xs text-stone-500">Analizado por: {analysis.provider}{analysis.model ? ` (${analysis.model})` : ""}</p>
           </>

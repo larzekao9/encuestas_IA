@@ -182,6 +182,9 @@ model Analysis {
   survey           Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
   sentiment        Sentiment
   topics           String[]
+  // Corrección de una persona: si hay fecha, estos temas reemplazan a los de la IA (que se conservan)
+  correctedTopics  String[]  @default([])
+  correctedAt      DateTime?
   severity         Severity
   requiresFollowUp Boolean
   customerQuote    String

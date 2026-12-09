@@ -1,9 +1,13 @@
 // Todas las cifras se calculan aquí con código; la IA solo aporta temas y sentimiento
 import type { AnalyticsModel, Filters } from "@/models/analytics.model";
 import { readAnswers, readProducts } from "./survey-form";
+import { effectiveTopics } from "./survey-rules";
 
 type SurveyRow = Awaited<ReturnType<AnalyticsModel["surveys"]>>[number];
 type DeliveryRow = Awaited<ReturnType<AnalyticsModel["deliveries"]>>[number];
+
+// Un producto con una o dos notas todavía no dice nada: no se destaca como mejor ni peor
+export const MIN_PRODUCT_RESPONSES = 3;
 
 const average = (values: number[]) =>
   values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null;
@@ -42,8 +46,9 @@ export function computeDashboard(surveys: SurveyRow[], deliveries: DeliveryRow[]
       byProduct.set(name, [...(byProduct.get(name) ?? []), score]);
       byCategory.set(categoryId, [...(byCategory.get(categoryId) ?? []), score]);
     }
-    if (s.analysis && s.analysis.sentiment !== "POSITIVE") {
-      for (const topic of s.analysis.topics) topics.set(topic, (topics.get(topic) ?? 0) + 1);
+    // Lo que corrigió una persona cuenta siempre; lo de la IA, solo si no es una respuesta positiva
+    if (s.analysis && (s.analysis.correctedAt || s.analysis.sentiment !== "POSITIVE")) {
+      for (const topic of effectiveTopics(s.analysis)) topics.set(topic, (topics.get(topic) ?? 0) + 1);
     }
   }
 
@@ -116,7 +121,7 @@ export function topicTrends(now: Dashboard, before: Dashboard | null): Record<st
 // Encuestas respondidas que mencionan un tema, las más recientes primero
 export function topicCases(surveys: SurveyRow[], topic: string) {
   return surveys
-    .filter((s) => s.respondedAt && s.analysis?.topics.includes(topic))
+    .filter((s) => s.respondedAt && s.analysis && effectiveTopics(s.analysis).includes(topic))
     .sort((a, b) => b.respondedAt!.getTime() - a.respondedAt!.getTime())
     .map((s) => ({
       id: s.id,

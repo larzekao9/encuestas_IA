@@ -57,10 +57,16 @@ export function templateReport({ figures, facts }: ReportInput) {
       recomendaciones: ["Revisar las alertas abiertas y contactar a los clientes con notas bajas."],
     };
   }
-  const { sent, answered, responseRate, satisfaction, nps, serious, best, worst, topTopic, change } = facts;
+  const { sent, answered, responseRate, satisfaction, deliverySatisfaction, productSatisfaction, nps, serious, best, worst, topTopic, change } = facts;
   const resumen = [
     `Se respondieron ${answered} de ${sent} encuestas${responseRate === null ? "" : ` (${responseRate} %)`}.`,
-    satisfaction === null ? "" : `Satisfacción: ${satisfaction} %.`,
+    // Con los datos separados se muestran por separado; si no, la cifra general
+    deliverySatisfaction != null || productSatisfaction != null
+      ? [
+          deliverySatisfaction == null ? "" : `Satisfacción de entrega: ${deliverySatisfaction} %.`,
+          productSatisfaction == null ? "" : `Satisfacción de producto: ${productSatisfaction} %.`,
+        ].filter(Boolean).join(" ")
+      : satisfaction === null ? "" : `Satisfacción: ${satisfaction} %.`,
     nps === null ? "" : `NPS: ${nps}.`,
   ].filter(Boolean).join(" ");
   const hallazgos = [
@@ -68,7 +74,7 @@ export function templateReport({ figures, facts }: ReportInput) {
     ...(best ? [`Mejor producto: ${best.name}, nota ${best.value} de 5.`] : []),
     ...(worst ? [`Producto con la nota más baja: ${worst.name}, nota ${worst.value} de 5.`] : []),
     ...(topTopic ? [`Queja más repetida: "${topTopic.name}" (${topTopic.value} encuestas).`] : []),
-    ...(serious ? [`Casos de gravedad alta: ${serious}.`] : []),
+    ...(serious ? [`Encuestas con gravedad alta según su análisis: ${serious}.`] : []),
   ];
   const recomendaciones = [
     ...(serious ? ["Revisar las alertas abiertas de casos graves y contactar a esos clientes."] : []),

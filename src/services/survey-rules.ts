@@ -63,3 +63,7 @@ export function detectTopics(text: string): Topic[] {
   const clean = normalize(text);
   return [...detectGrave(text), ...KEYWORDS.filter(([p]) => p.test(clean)).map(([, t]) => t)];
 }
+
+// Los temas que cuentan: los corregidos por una persona, si los hay, y si no los de la IA
+export const effectiveTopics = (a: { topics: string[]; correctedTopics: string[]; correctedAt: Date | null }): string[] =>
+  a.correctedAt ? a.correctedTopics : a.topics;
