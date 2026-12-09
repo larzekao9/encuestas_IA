@@ -116,9 +116,9 @@ export function ReportPanel({ values, generate, history }: { values: Record<stri
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-stone-500">Generado el {when(report.generatedAt)}</span>
             {report.isFallback ? (
-              <span className="rounded-full bg-stone-200 px-2 py-0.5 font-medium text-stone-700">Solo datos: la IA no pudo redactarlo</span>
+              <span className="rounded-full bg-stone-200 px-2 py-0.5 font-medium text-stone-700">Solo datos: la IA no pudo redactar su interpretación</span>
             ) : (
-              <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900">Redactado por IA: revísalo antes de compartirlo</span>
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900">Datos de la aplicación + interpretación de la IA</span>
             )}
           </div>
 
@@ -126,6 +126,14 @@ export function ReportPanel({ values, generate, history }: { values: Record<stri
             <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-900">Resumen</h3>
             <p className="text-base leading-relaxed">{report.resumen}</p>
           </div>
+
+          {report.interpretacion && (
+            <div className="rounded-lg border border-sky-200 bg-sky-50 p-4">
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-sky-900">Interpretación de la IA</h3>
+              <p className="leading-relaxed">{report.interpretacion}</p>
+              <p className="mt-2 text-xs text-sky-800">Es una lectura general: no trae cifras ni productos. Los datos exactos están en el resumen y en los hallazgos.</p>
+            </div>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Block title="Qué encontramos" tone="findings" items={report.hallazgos} />

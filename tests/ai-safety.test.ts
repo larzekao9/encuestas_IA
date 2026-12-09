@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AIProvider, AiTask } from "@/integrations/ai/types";
-import { AI_DEADLINE_MS, createAiService } from "@/services/ai.service";
+import { AI_DEADLINE_MS, REPORT_DEADLINE_MS, createAiService } from "@/services/ai.service";
 import { redact, sanitize } from "@/services/ai-safety";
 
 const analysisJson = {
@@ -109,6 +109,10 @@ describe("plazo de la IA", () => {
 
   it("el plazo total es corto", () => {
     expect(AI_DEADLINE_MS).toBeLessThanOrEqual(30_000);
+  });
+
+  it("el reporte tiene más plazo que las respuestas al cliente", () => {
+    expect(REPORT_DEADLINE_MS).toBeGreaterThan(AI_DEADLINE_MS);
   });
 });
 

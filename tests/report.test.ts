@@ -5,96 +5,6 @@ import { createAiService } from "@/services/ai.service";
 import { templateReport } from "@/services/ai-fallbacks";
 import { createReportService, pickComments, previousPeriod } from "@/services/report.service";
 
-const input = { figures: ["Respondidas: 4 (67 %)."], comments: [] };
-const answering = (resumen: string): AIProvider => ({
-  name: "falso",
-  model: null,
-  completeJson: async () => ({ resumen, hallazgos: [], recomendaciones: [] }),
-});
-
-describe("reporte con IA", () => {
-  it("acepta cifras que están en los datos", async () => {
-    const report = await createAiService(answering("Respondieron 4 clientes, el 67 %.")).report(input);
-    expect(report.isFallback).toBe(false);
-  });
-
-  it("descarta un reporte con cifras inventadas", async () => {
-    const report = await createAiService(answering("La satisfacción es del 95 %.")).report(input);
-    expect(report).toMatchObject({ isFallback: true, resumen: "Respondidas: 4 (67 %)." });
-  });
-});
-
-const figures = [
-  "Encuestas enviadas: 5. Respondidas: 5 (100 %).",
-  "Producto POLLO: nota 4.2 de 5 (respuestas: 3).",
-  "Producto CERDO: nota 2.5 de 5 (respuestas: 2).",
-];
-const withFigures = (resumen: string, hallazgos: string[] = []) =>
-  createAiService({ name: "falso", model: null, completeJson: async () => ({ resumen, hallazgos, recomendaciones: [] }) }).report({ figures, comments: [] });
-
-describe("cifras por producto", () => {
-  it("acepta la nota de cada producto en su frase", async () => {
-    const report = await withFigures("Resumen.", ["POLLO tiene nota 4,2 de 5.", "CERDO tiene nota 2,5 de 5."]);
-    expect(report.isFallback).toBe(false);
-  });
-
-  it("descarta la nota de otro producto", async () => {
-    const report = await withFigures("Resumen.", ["POLLO tiene nota 2,5 de 5."]);
-    expect(report.isFallback).toBe(true);
-  });
-});
-
-const topicFigures = [
-  "Encuestas enviadas: 20. Respondidas: 15 (75 %).",
-  'Queja "rechazo del alimento": 6 (encuestas).',
-  'Queja "demora en la entrega": 4 (encuestas).',
-]
-const withTopics = (hallazgos: string[]) =>
-  createAiService({ name: "falso", model: null, completeJson: async () => ({ resumen: "Resumen.", hallazgos, recomendaciones: [] }) }).report({ figures: topicFigures, comments: [] });
-
-describe("quejas en el reporte", () => {
-  it("acepta la cantidad con el nombre de su queja", async () => {
-    const report = await withTopics(["Las quejas más frecuentes son rechazo del alimento (6 encuestas) y demoras en la entrega (4 encuestas)."]);
-    expect(report.isFallback).toBe(false);
-  });
-
-  it("descarta una queja con otro nombre", async () => {
-    const report = await withTopics(["Las quejas más frecuentes son sobre empaques rotos (6 encuestas) y demoras en la entrega (4 encuestas)."]);
-    expect(report.isFallback).toBe(true);
-  });
-
-  it("descarta causas de salud que los datos no dicen", async () => {
-    expect((await withTopics(["Hay quejas por alergias en mascotas."])).isFallback).toBe(true);
-    expect((await withTopics(["Hay 15 respondidas y 6 de rechazo del alimento."])).isFallback).toBe(false);
-  });
-
-  it("deja pasar una causa de salud que sí está en los comentarios", async () => {
-    const report = await createAiService({
-      name: "falso", model: null, completeJson: async () => ({ resumen: "Un cliente habló de alergia.", hallazgos: [], recomendaciones: [] }),
-    }).report({ figures: topicFigures, comments: ["mi perro tuvo alergia"] });
-    expect(report.isFallback).toBe(false);
-  });
-});
-
-describe("problemas de salud por producto", () => {
-  const figures = [
-    "Producto KTITO ADULTO: nota 3.3 de 5 (respuestas: 4).",
-    "Producto KTITO CACHORRO: nota 2.8 de 5 (respuestas: 4).",
-  ];
-  const comments = ["KTITO ADULTO: mi perro tuvo alergia", "KTITO CACHORRO: llegó tarde"];
-  const say = (hallazgo: string) =>
-    createAiService({ name: "falso", model: null, completeJson: async () => ({ resumen: "Resumen.", hallazgos: [hallazgo], recomendaciones: [] }) }).report({ figures, comments });
-
-  it("acepta la alergia en el producto del que habló el cliente", async () => {
-    expect((await say("KTITO ADULTO fue señalado por una alergia.")).isFallback).toBe(false);
-  });
-
-  it("descarta la alergia atribuida a otro producto", async () => {
-    expect((await say("KTITO CACHORRO fue señalado por una alergia.")).isFallback).toBe(true);
-    expect((await say("Revisar KTITO ADULTO y KTITO CACHORRO por alergias.")).isFallback).toBe(true);
-  });
-});
-
 describe("período anterior", () => {
   it("es el tramo inmediato de la misma duración", () => {
     const from = new Date("2026-12-08T00:00:00Z");
@@ -200,5 +110,58 @@ describe("mejor y peor producto del reporte", () => {
     const facts = await factsFor(rows);
     expect(facts.best).toMatchObject({ name: "A" });
     expect(facts.worst).toMatchObject({ name: "B" });
+  });
+});
+
+describe("interpretación de la IA en el reporte", () => {
+  const figures = [
+    "Encuestas enviadas: 20. Respondidas: 15 (75 %).",
+    "Producto SUPER POLLO: nota 2.5 de 5 (respuestas: 3).",
+    "Producto KTITO CACHORRO: nota 2.8 de 5 (respuestas: 4).",
+    'Queja "rechazo del alimento": 6 (encuestas).',
+  ];
+  const comments = ["SUPER POLLO: tuve alergia, los pollos se murieron"];
+  const facts = {
+    sent: 20, answered: 15, responseRate: 75, satisfaction: 20, nps: -60, serious: 8,
+    best: { name: "KTITO ADULTO", value: 3.3 }, worst: { name: "KTITO CACHORRO", value: 2.8 },
+    topTopic: { name: "rechazo del alimento", value: 6 },
+  };
+  const say = (text: string) =>
+    createAiService({ name: "falso", model: null, completeJson: async () => ({ interpretacion: text }) }).report({ figures, comments, facts });
+
+  it("los hechos los pone el código, aunque la IA falle", async () => {
+    const report = await say("La entrega y la aceptación del alimento son lo más flojo del período.");
+    expect(report.isFallback).toBe(false);
+    expect(report.interpretacion).toContain("entrega");
+    expect(report.hallazgos).toEqual(expect.arrayContaining([expect.stringContaining("KTITO CACHORRO")]));
+  });
+
+  it.each([
+    ["con números", "La satisfacción es del 33 % y hay problemas."],
+    ["nombrando un producto", "KTITO CACHORRO es el que peor está en el período."],
+    ["diciendo cuál queja es la principal", "La queja principal es el rechazo del alimento."],
+    ["con una causa de salud que los datos no dicen", "Hay casos de intoxicación que conviene revisar con cuidado."],
+  ])("descarta la interpretación %s y deja solo los datos", async (_caso, text) => {
+    const report = await say(text);
+    expect(report.isFallback).toBe(true);
+    expect(report.interpretacion).toBeUndefined();
+    expect(report.hallazgos.length).toBeGreaterThan(0);
+  });
+
+  it("acepta hablar de alergias si algún cliente las nombró", async () => {
+    expect((await say("Hay reclamos de salud de las mascotas, como alergias, que conviene atender primero.")).isFallback).toBe(false);
+  });
+
+  it("en el segundo intento le dice a la IA por qué se rechazó el primero", async () => {
+    const prompts: string[] = [];
+    const provider = {
+      name: "falso", model: null,
+      completeJson: async (task: { prompt: string }) => (prompts.push(task.prompt), { interpretacion: prompts.length === 1 ? "Subió a 95 %." : "La entrega es lo más flojo." }),
+    };
+    const report = await createAiService(provider as never).report({ figures, comments, facts });
+    expect(report.isFallback).toBe(false);
+    expect(prompts[0]).not.toContain("rechazada");
+    expect(prompts[1]).toContain("Tu respuesta anterior fue rechazada");
+    expect(prompts[1]).toContain("Usaste números");
   });
 });
