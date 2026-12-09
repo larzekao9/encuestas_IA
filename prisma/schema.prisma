@@ -98,6 +98,8 @@ model DeliveryPerson {
 model Order {
   id               String          @id @default(cuid())
   code             String          @unique
+  // Número corto y correlativo que se muestra en el panel y en WhatsApp
+  number           Int             @unique @default(autoincrement())
   status           OrderStatus     @default(PENDING)
   deliveredAt      DateTime?
   isDemo           Boolean         @default(false)

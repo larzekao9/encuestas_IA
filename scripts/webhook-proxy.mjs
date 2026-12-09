@@ -2,11 +2,13 @@
 // Así el panel con datos de clientes no queda accesible desde internet.
 import { createServer } from "node:http";
 
-const PATH = "/api/webhooks/kapso";
+// Webhook de Kapso y entrada de entregas del sistema externo (esta pide x-api-key)
+const PATHS = ["/api/webhooks/kapso", "/api/integraciones/entregas"];
 const PORT = Number(process.env.PROXY_PORT ?? 3001);
 
 createServer(async (req, res) => {
-  if (req.method !== "POST" || req.url !== PATH) return res.writeHead(404).end();
+  if (req.method !== "POST" || !PATHS.includes(req.url)) return res.writeHead(404).end();
+  const PATH = req.url;
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {

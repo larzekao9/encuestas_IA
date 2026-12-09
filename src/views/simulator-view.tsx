@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { orderLabel } from "@/lib/order-code";
 import { effectiveTopics, TOPICS } from "@/services/survey-rules";
 import { productNames, productScores, readAnswers, readForm, readProducts } from "@/services/survey-form";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
@@ -19,7 +20,7 @@ export function SimulatorListView({ surveys }: { surveys: Conversations }) {
         {surveys.map((s) => (
           <li key={s.id}>
             <Link href={`/simulador/${s.id}`} className="card block hover:bg-stone-100">
-              <strong>{s.order.customer.name}</strong> · {s.order.code} · {productNames(s)} · {SURVEY_STATUS[s.status]}
+              <strong>{s.order.customer.name}</strong> · {orderLabel(s.order.number)} · {productNames(s)} · {SURVEY_STATUS[s.status]}
             </Link>
           </li>
         ))}
@@ -101,7 +102,7 @@ export function SimulatorChatView({ readOnly, survey, submitSurvey, sendReply, e
       </section>
       <aside className="card h-fit space-y-1 text-sm">
         <h2 className="font-semibold">Vista del encargado</h2>
-        <p>Pedido {survey.order.code}</p>
+        <p>Pedido {orderLabel(survey.order.number)}</p>
         {productScores(survey).map((p) => (
           <p key={p.name}>{p.name}: <strong>{p.score === null ? "sin nota" : `${p.score} de 5`}</strong></p>
         ))}

@@ -21,6 +21,8 @@ const schema = z.object({
   // Encuesta como formulario de WhatsApp (Flow): id del Flow en Meta; sin él, la encuesta va por chat
   KAPSO_FLOW_ID: optional,
   KAPSO_FLOW_MODE: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["published", "draft"]).default("published")),
+  // Clave que debe enviar el sistema de entregas (DMS) en la cabecera x-api-key; sin ella la entrada está cerrada
+  INTEGRATION_API_KEY: optional,
   SURVEY_EXPIRY_HOURS: z.coerce.number().int().positive().default(48),
 });
 

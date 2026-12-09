@@ -65,6 +65,38 @@ y solo llega a números activados en las últimas 24 horas.
 El proxy expone solo el webhook. La URL del túnel cambia cada vez que se reinicia.
 Para volver al simulador: `WHATSAPP_PROVIDER=mock`.
 
+## Entregas desde el sistema externo (DMS)
+
+Cuando el distribuidor entrega un pedido, el sistema de entregas llama a
+`POST /api/integraciones/entregas`. Se crea el pedido ya entregado y sale la encuesta.
+
+- En `.env`: `INTEGRATION_API_KEY` (`openssl rand -hex 32`). Se envía en la cabecera `x-api-key`.
+- Con `npm run demo` el túnel expone esta ruta y el webhook de Kapso; nada más.
+- Repetir el mismo `codigo` no crea otro pedido ni otra encuesta.
+- Cliente, distribuidor y productos que no existan se crean solos (productos en la categoría "General").
+- `carnet`, `total` y el `codigo` de cada producto se aceptan, pero no se guardan.
+- `whatsapp` es opcional y vale `true` por defecto; con `false` no se envía encuesta.
+- Teléfono: `+59171234567` o solo `71234567` (se completa con +591).
+
+```bash
+curl -X POST https://<túnel>/api/integraciones/entregas \
+  -H "x-api-key: <INTEGRATION_API_KEY>" -H "content-type: application/json" \
+  -d '{
+    "codigo": "DMS-0001",
+    "cliente": { "nombre": "Juan Pérez", "telefono": "+59171234567", "carnet": "1234567" },
+    "distribuidor": "Carlos Mamani",
+    "total": 350,
+    "productos": [
+      { "codigo": "A001", "nombre": "Alimento para peces 25 kg", "cantidad": 2 },
+      { "codigo": "B002", "nombre": "Sal mineral 10 kg", "cantidad": 1 }
+    ]
+  }'
+```
+
+Respuesta: `201` si creó el pedido, `200` si ya existía; `{ "ok": true, "pedidoId": "…", "creado": true, "encuesta": "sent" }`.
+`encuesta` puede ser `sent`, `already_sent`, `no_consent` o `failed`. Errores: `400` (datos, con `detalles`),
+`401` (clave), `503` (sin `INTEGRATION_API_KEY`).
+
 ## Encuesta como formulario de WhatsApp (Flow)
 
 En vez de preguntar una por una en el chat, la encuesta puede abrirse como un formulario

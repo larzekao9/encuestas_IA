@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { orderLabel } from "@/lib/order-code";
 import type { AlertDetail } from "@/models/alert.model";
 import { productNames } from "@/services/survey-form";
 import { Conversation } from "./conversation";
@@ -42,7 +43,7 @@ export function AlertDetailView({ alert, users, action }: {
       <section className="space-y-3">
         <h1 className="text-lg font-bold">Alerta · {survey.order.customer.name}</h1>
         <p className="text-sm">
-          {survey.order.code} · {productNames(survey)} · {survey.order.customer.phone}
+          {orderLabel(survey.order.number)} · {productNames(survey)} · {survey.order.customer.phone}
           {survey.analysis && ` · Gravedad ${SEVERITY[survey.analysis.severity].toLowerCase()}`}
         </p>
         <p className="card text-sm"><strong>Motivo:</strong> {alert.reason}</p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { orderLabel } from "@/lib/order-code";
 import type { OrderDetail } from "@/models/order.model";
 import { formatDate, ORDER_STATUS, SURVEY_STATUS } from "./labels";
 import { ActionForm, Submit, type FormAction } from "./ui";
@@ -23,7 +24,7 @@ export function OrdersView({ orders, changeStatus }: {
           <tbody>
             {orders.map((order) => (
               <tr key={order.id}>
-                <td>{order.code}<div className="text-xs text-stone-500">{formatDate(order.createdAt)}</div></td>
+                <td>{orderLabel(order.number)}<div className="text-xs text-stone-500">{formatDate(order.createdAt)}</div></td>
                 <td>{order.customer.name}{!order.customer.whatsappOptIn && <div className="text-xs text-red-700">Sin consentimiento</div>}</td>
                 <td>{order.items.map((i) => <div key={i.id}>{i.quantity} × {i.product.name}</div>)}</td>
                 <td>{order.deliveryPerson?.name ?? "—"}</td>

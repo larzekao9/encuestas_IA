@@ -1,6 +1,7 @@
 import type { AnalysisInput } from "@/integrations/ai/types";
 import type { WhatsAppProvider } from "@/integrations/whatsapp/types";
 import { AppError, ValidationError } from "@/lib/errors";
+import { orderLabel } from "@/lib/order-code";
 import { logger } from "@/lib/logger";
 import type { OrderModel } from "@/models/order.model";
 import type { SurveyDetail, SurveyModel } from "@/models/survey.model";
@@ -90,9 +91,9 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
 
   async function send(surveyId: string): Promise<DispatchResult> {
     const survey = await load(surveyId);
-    const { customer, code } = survey.order;
+    const { customer, number } = survey.order;
     const form = readForm(survey.form);
-    const greeting = fillPlaceholders(form.greeting, { cliente: customer.name, pedido: code, producto: productNames(survey) });
+    const greeting = fillPlaceholders(form.greeting, { cliente: customer.name, pedido: orderLabel(number), producto: productNames(survey) });
     // Con formulario, las preguntas van dentro de él; si no cabe en el formulario, sigue por chat
     const byFlow = whatsapp.supportsFlow && fitsFlow(survey, form);
     const chatBody = whatsapp.collectsByChat ? `${greeting}\n\n${form.delivery.text}` : greeting;
@@ -144,7 +145,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       ? `toque *Elegir respuesta* o escriba un número del ${min} al ${max}`
       : `escriba solo un número del ${min} al ${max}`;
     const body = invalid
-      ? `No entendí su respuesta. Soy el asistente de PROANI y esta es una encuesta sobre su pedido ${survey.order.code}. Para responder, ${how}.\n\n${question}`
+      ? `No entendí su respuesta. Soy el asistente de PROANI y esta es una encuesta sobre su pedido ${orderLabel(survey.order.number)}. Para responder, ${how}.\n\n${question}`
       : question;
     if (titles) {
       await whatsapp.sendChoices(survey.order.customer.phone, body, choicesFor(surveyId, field, titles));
@@ -210,7 +211,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       survey.deliveryScore! <= worstProduct(survey).score &&
       !detectTopics(survey.comment ?? "").some((t) => ["demora en la entrega", "empaque dañado", "cantidad incorrecta"].includes(t))
     ) {
-      return { mensaje: `¿Qué pasó con la entrega de su pedido ${survey.order.code}?`, completado: false, derivar: false };
+      return { mensaje: `¿Qué pasó con la entrega de su pedido ${orderLabel(survey.order.number)}?`, completado: false, derivar: false };
     }
     if (!serious && survey.followUpCount === 0 && unclearProduct(survey)) {
       const names = productScores(survey).map((p) => p.name);
@@ -229,7 +230,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
     return ai.followUp({
       ...scoresOf(survey),
       serious,
-      orderCode: survey.order.code,
+      orderCode: orderLabel(survey.order.number),
       productName: worst.name,
       productScore: worst.score,
       severalProducts: readProducts(survey.otherProducts).length > 0,
@@ -264,7 +265,7 @@ export function createSurveyService({ surveys, orders, ai, whatsapp, expiryHours
       // Con varios productos, cada pregunta tiene que decir de cuál habla
       const questionFor = async (product: (typeof primary)["product"]) => {
         const question = form.product.text
-          ? fillPlaceholders(form.product.text, { cliente: order.customer.name, pedido: order.code, producto: product.name })
+          ? fillPlaceholders(form.product.text, { cliente: order.customer.name, pedido: orderLabel(order.number), producto: product.name })
           : await productQuestion(product);
         return !others.length || question.includes(product.name) ? question : `${product.name}: ${question}`;
       };

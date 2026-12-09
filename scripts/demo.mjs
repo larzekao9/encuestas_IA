@@ -60,6 +60,8 @@ async function preflight() {
     env[name] ? good(name) : bad(`Falta ${name}`);
   }
 
+  env.INTEGRATION_API_KEY ? good("INTEGRATION_API_KEY (entrada de entregas del DMS)") : warn("Sin INTEGRATION_API_KEY: el sistema de entregas no podrá enviar pedidos");
+
   if (!env.KAPSO_FLOW_ID) warn("Sin KAPSO_FLOW_ID: la encuesta irá por chat, sin formulario");
   else if (env.KAPSO_FLOW_MODE === "draft") warn("KAPSO_FLOW_MODE=draft: se verá el mensaje de prueba de Meta. Para la demo usar published");
   else good(`Formulario publicado (flow ${env.KAPSO_FLOW_ID})`);
@@ -148,10 +150,27 @@ async function startProxy() {
 let lastCheck = "";
 
 // 401 (sin firma, la aplicación rechaza) prueba que el túnel, el proxy y la aplicación están enlazados
+// Si el DNS de esta red (p. ej. el punto de acceso del celular) no conoce aún el nombre nuevo,
+// se pregunta a Cloudflare por DNS-sobre-HTTPS: si existe, el túnel está bien y Meta/Kapso lo
+// alcanzarán desde fuera aunque este equipo no lo resuelva.
+const resolvesPublicly = (host) =>
+  fetch(`https://1.1.1.1/dns-query?name=${host}&type=A`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) })
+    .then((r) => r.json())
+    .then((j) => j.Status === 0 && (j.Answer?.length ?? 0) > 0)
+    .catch(() => false);
+
+let dnsWarned = false;
 const tunnelWorks = (url) =>
   fetch(`${url}${WEBHOOK_PATH}`, { method: "POST", signal: AbortSignal.timeout(10_000) })
     .then((r) => ((lastCheck = `respondió ${r.status}`), r.status === 401))
-    .catch((e) => ((lastCheck = `error: ${e.cause?.code ?? e.message}`), false));
+    .catch(async (e) => {
+      lastCheck = `error: ${e.cause?.code ?? e.message}`;
+      if (e.cause?.code === "ENOTFOUND" && (await resolvesPublicly(new URL(url).hostname))) {
+        if (!dnsWarned) (dnsWarned = true), warn("El DNS de esta red no resuelve el túnel todavía, pero existe en Internet. Se continúa.");
+        return true;
+      }
+      return false;
+    });
 
 let tunnelUrl = "";
 

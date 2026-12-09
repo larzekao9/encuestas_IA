@@ -10,3 +10,6 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 .claude/
+
+# Contiene la clave de la API
+API-ENTREGAS.md

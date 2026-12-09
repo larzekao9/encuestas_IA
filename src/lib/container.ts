@@ -10,6 +10,7 @@ import { createSurveyModel } from "@/models/survey.model";
 import { createUserModel } from "@/models/user.model";
 import { createWebhookModel } from "@/models/webhook.model";
 import { createAiService } from "@/services/ai.service";
+import { createDeliveryIntakeService } from "@/services/delivery-intake.service";
 import { createOrderService } from "@/services/order.service";
 import { createReportService } from "@/services/report.service";
 import { createSurveyFormService } from "@/services/survey-form.service";
@@ -43,6 +44,7 @@ export function getContainer() {
     surveys,
     surveyForm: createSurveyFormService({ surveys: surveyModel, ai }),
     orders: createOrderService(orderModel, surveys),
+    deliveries: createDeliveryIntakeService(orderModel, surveys),
   };
 }
 
